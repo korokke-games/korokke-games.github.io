@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>コロッケまちづくり</title>
+<meta name="claude:search" content="コロッケの むらを まちへ育てる、子ども向けのまちづくり（街づくりシミュレーション）ゲーム。はたけ・いえ・コロッケやさん・こうえんなどをマス目の地図にタップで建て、じゃがいもとコインを集めて住む人をふやし、コロッケタワーをめざす。手動セーブとセーブコードつき。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -54,6 +55,18 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   font-weight: 800; font-size: 0.85rem; cursor: pointer; display: grid; place-items: center; padding: 0;
 }
 .hbtn[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.savebtn { flex: 0 0 auto; height: 32px; border-radius: 99px; border: 2px solid var(--ai-deep); background: var(--koromo); color: var(--ai-deep); font-family: var(--font-display); font-size: 0.78rem; padding: 0 10px; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 0 var(--ai-deep); }
+.savebtn:active { transform: translateY(2px); box-shadow: none; }
+.savebtn.ok { background: #5CC264; color: #fff; }
+.saved { width: max-content; max-width: 88%; position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 45; background: var(--paper); border: 3px solid var(--ok); border-radius: 18px; box-shadow: 0 5px 0 var(--ok); padding: 12px 22px; text-align: center; pointer-events: none; animation: savedpop 1.6s ease-out forwards; }
+.saved b { white-space: nowrap; display: block; font-family: var(--font-display); font-weight: 400; font-size: 1.3rem; color: var(--ok); }
+.saved small { font-size: 0.78rem; font-weight: 800; color: var(--ai); }
+.saved.bad { border-color: var(--beni); box-shadow: 0 5px 0 var(--beni); animation-duration: 3.2s; }
+.saved.bad b { color: var(--beni); }
+@keyframes savedpop { 0% { transform: translate(-50%, -50%) scale(.6); opacity: 0; } 12% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -60%); } }
+.saveinfo { font-size: 0.8rem; font-weight: 800; color: var(--koromo-dark); }
+.codebox { width: 100%; height: 5.5em; font: 0.72rem/1.3 ui-monospace, monospace; border: 2.5px solid var(--ai); border-radius: 10px; padding: 6px; resize: none; background: #fff; color: var(--ai-deep); word-break: break-all; -webkit-user-select: text; user-select: text; }
+.panel .note { font-size: 0.8rem; line-height: 1.5; }
 .chips { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; }
 .chip { display: flex; align-items: center; gap: 5px; background: var(--ai-deep); border-radius: 99px; padding: 3px 10px 3px 6px; font-weight: 800; font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chip.bump { animation: bump .25s; }
@@ -222,6 +235,12 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .rankbig { font-family: var(--font-display); font-size: 2.4rem; color: var(--beni); line-height: 1; }
 .btnrow { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 
+@media (max-width: 380px) {
+  .hud .row { gap: 6px; }
+  .tname { display: none; }
+  .money { font-size: 1.1rem; }
+  .savebtn { padding: 0 8px; }
+}
 @media (max-height: 640px) {
   .chips .chip { font-size: 0.78rem; padding: 2px 8px 2px 5px; }
   .mission { min-height: 36px; padding: 3px 8px; }
@@ -241,6 +260,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
       <div class="town"><span class="rankb" id="rankBadge">むら</span><span class="tname" id="townName">コロッケむら</span></div>
       <div class="money" id="moneyBox"><span class="ic-coin"></span><span id="moneyText">0</span></div>
       <button class="hbtn" id="soundBtn" aria-label="音" aria-pressed="true">♪</button>
+      <button class="savebtn" id="saveBtn">セーブ</button>
       <button class="hbtn" id="menuBtn" aria-label="メニュー">≡</button>
     </div>
     <div class="chips">
@@ -289,10 +309,12 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
         <div><b>いえ</b>を たてると 人が ひっこしてくる。<b>こうえん</b>や <b>き</b>で にこにこに しよう。</div>
         <div>うえの <b>おしごと</b>を クリアすると ほうびが もらえるよ。めざせ <b>コロッケタワー</b>！</div>
       </div>
-      <p class="pcnote">PCはマウスでも：1〜0 たてものを えらぶ / Esc やめる / Space ぜんぶ あつめる</p>
+      <p class="pcnote">まちは じどうで セーブされるよ。うえの「セーブ」ボタンでも セーブできるよ。<br>PCはマウスでも：1〜0 たてものを えらぶ / Esc やめる / Space ぜんぶ あつめる</p>
       <div class="btnrow">
         <button class="btn" id="contBtn" hidden>つづきから</button>
         <button class="btn" id="newBtn">はじめから</button>
+        <div class="saveinfo" id="contInfo" hidden></div>
+        <button class="btn sub" id="loadCodeBtn">セーブコードで つづきから</button>
       </div>
     </div>
   </div>
@@ -330,6 +352,8 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
       <h2>メニュー</h2>
       <div class="btnrow" id="menuMain">
         <button class="btn" id="resumeBtn">つづける</button>
+        <div class="saveinfo" id="menuSaveInfo"></div>
+        <button class="btn sub" id="codeBtn">セーブコードを つくる</button>
         <button class="btn sub" id="howBtn">あそびかた</button>
         <button class="btn sub danger" id="resetBtn">はじめから つくりなおす</button>
       </div>
@@ -337,6 +361,19 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
         <p>いまの まちは きえちゃうよ。<br>ほんとうに はじめから？</p>
         <button class="btn danger" id="resetYes">はじめから にする</button>
         <button class="btn sub" id="resetNo">やめる</button>
+      </div>
+      <div class="btnrow" id="menuCode" hidden>
+        <p class="note">べつの スマホや、セーブが きえちゃった ときは、この コードを はりつけると つづきから あそべるよ。メモに コピーして とっておこう。</p>
+        <textarea class="codebox" id="codeOut" readonly aria-label="セーブコード"></textarea>
+        <button class="btn" id="copyCodeBtn">コピーする</button>
+        <button class="btn sub" id="codeBack">もどる</button>
+      </div>
+      <div class="btnrow" id="menuLoad" hidden>
+        <p class="note">とっておいた セーブコードを ここに はりつけてね。</p>
+        <textarea class="codebox" id="codeIn" aria-label="セーブコードを はりつける"></textarea>
+        <div class="saveinfo" id="codeErr" hidden></div>
+        <button class="btn" id="loadCodeYes">よみこむ</button>
+        <button class="btn sub" id="loadCodeNo">やめる</button>
       </div>
     </div>
   </div>
@@ -359,7 +396,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return localStorage.getItem(k) !== null; } catch { return false; } },
     del(k) { try { localStorage.removeItem(k); } catch {} }
   };
   const SAVE_KEY = 'korokke-machi-save';
@@ -962,7 +999,66 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
     renderHud();
     requestAnimationFrame(frame);
   }
-  function save() { if (G && running) store.set(SAVE_KEY, G); }
+  let lastSaveAt = 0, saveFailed = false;
+  function save() {
+    if (!G || !running) return false;
+    G.savedAt = Date.now();
+    const ok = store.set(SAVE_KEY, G);
+    if (ok) { lastSaveAt = G.savedAt; saveFailed = false; }
+    else if (!saveFailed) { saveFailed = true; showSaved(false); }
+    return ok;
+  }
+  const hhmm = t => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  function showSaved(ok) {
+    const d = document.createElement('div');
+    d.className = 'saved' + (ok ? '' : ' bad');
+    d.innerHTML = ok ? `<b>セーブしたよ！</b><small>${hhmm(Date.now())} の まち を おぼえたよ</small>`
+                     : '<b>セーブできないよ…</b><small>ここでは きろくが のこらないみたい。<br>メニューの「セーブコード」を つかってね</small>';
+    app.appendChild(d); setTimeout(() => d.remove(), ok ? 1700 : 3300);
+  }
+  $('saveBtn').addEventListener('click', () => {
+    if (!G || !running) return;
+    const ok = save();
+    if (ok) { sfx.claim(); showSaved(true); const b = $('saveBtn'); b.classList.add('ok'); b.textContent = 'OK！'; setTimeout(() => { b.classList.remove('ok'); b.textContent = 'セーブ'; }, 1500); }
+    else { sfx.no(); showSaved(false); }
+  });
+  // save code: compact, copy-pasteable backup that works even where storage is wiped
+  const CODE_KEYS = ['money', 'pt', 'pop', 'rank', 'q', 'totP', 'totC', 'time', 'done'];
+  function makeCode() {
+    const o = { v: 1, s: CODE_KEYS.map(k => k === 'done' ? (G.done ? 1 : 0) : Math.round(G[k] || 0)),
+                g: G.grid.map(c => c ? [ORDER.indexOf(c.t), c.amt || 0, c.coins || 0, c.cyc || 0] : 0) };
+    return 'KM1-' + btoa(JSON.stringify(o));
+  }
+  function readCode(str) {
+    try {
+      const m = String(str).replace(/\s+/g, '').match(/KM1-([A-Za-z0-9+/=]+)/);
+      if (!m) return null;
+      const o = JSON.parse(atob(m[1]));
+      if (!o || !Array.isArray(o.s) || !Array.isArray(o.g) || o.g.length !== COLS * ROWS) return null;
+      const s = {};
+      CODE_KEYS.forEach((k, n) => { s[k] = k === 'done' ? !!o.s[n] : Math.max(0, Number(o.s[n]) || 0); });
+      s.rank = Math.min(RANKS.length - 1, s.rank); s.q = Math.min(QUESTS.length, s.q);
+      s.grid = o.g.map(c => Array.isArray(c) && ORDER[c[0]] ? { t: ORDER[c[0]], timer: 0, amt: +c[1] || 0, coins: +c[2] || 0, cyc: +c[3] || 0, gold: 0, need: '' } : null);
+      return s;
+    } catch { return null; }
+  }
+  function showMenuPart(id) { ['menuMain', 'menuConfirm', 'menuCode', 'menuLoad'].forEach(k => $(k).hidden = k !== id); }
+  $('codeBtn').addEventListener('click', () => { $('codeOut').value = makeCode(); $('copyCodeBtn').textContent = 'コピーする'; showMenuPart('menuCode'); });
+  $('codeBack').addEventListener('click', () => showMenuPart('menuMain'));
+  $('copyCodeBtn').addEventListener('click', () => {
+    const ta = $('codeOut'), done = () => { $('copyCodeBtn').textContent = 'コピーしたよ！'; sfx.claim(); };
+    const fallback = () => { ta.focus(); ta.select(); try { if (document.execCommand('copy')) { done(); return; } } catch {} $('copyCodeBtn').textContent = 'えらんで コピーしてね'; };
+    try { navigator.clipboard.writeText(ta.value).then(done, fallback); } catch { fallback(); }
+  });
+  $('loadCodeBtn').addEventListener('click', () => { $('codeIn').value = ''; $('codeErr').hidden = true; $('menuVeil').hidden = false; showMenuPart('menuLoad'); });
+  $('loadCodeNo').addEventListener('click', () => { $('menuVeil').hidden = true; });
+  $('loadCodeYes').addEventListener('click', () => {
+    const s = readCode($('codeIn').value);
+    if (!s) { $('codeErr').textContent = 'コードが ちがうみたい。もういちど はりつけてね'; $('codeErr').hidden = false; sfx.no(); return; }
+    newGame(); Object.assign(G, s);
+    $('menuVeil').hidden = true; $('contBtn').hidden = false;
+    start(false); save(); showSaved(true);
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else last = 0; });
 
   function start(fresh) {
@@ -981,19 +1077,25 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
     G.grid = s.grid.map(c => c && B[c.t] ? c : null);
     return true;
   }
-  if (loadSave()) $('contBtn').hidden = false;
+  function contLabel() {
+    const s = store.get(SAVE_KEY, null);
+    if (!s || !s.savedAt) return '';
+    const d = new Date(s.savedAt);
+    return `さいごの セーブ：${d.getMonth() + 1}/${d.getDate()} ${hhmm(s.savedAt)}（コロッケ${RANKS[s.rank] ? RANKS[s.rank].name : 'むら'}・すむ人 ${s.pop || 0}人）`;
+  }
+  if (loadSave()) { $('contBtn').hidden = false; const l = contLabel(); $('contInfo').textContent = l; $('contInfo').hidden = !l; }
   $('contBtn').addEventListener('click', () => start(false));
   $('newBtn').addEventListener('click', () => {
-    if (!$('contBtn').hidden) { $('menuVeil').hidden = false; $('menuMain').hidden = true; $('menuConfirm').hidden = false; return; }
+    if (!$('contBtn').hidden) { $('menuVeil').hidden = false; showMenuPart('menuConfirm'); return; }
     start(true);
   });
 
   // ---------- menu ----------
   $('soundBtn').addEventListener('click', () => { soundOn = !soundOn; store.set('korokke-machi-sound', soundOn); renderSound(); if (soundOn) sfx.pick(); });
-  $('menuBtn').addEventListener('click', () => { if (!G) return; $('menuVeil').hidden = false; $('menuMain').hidden = false; $('menuConfirm').hidden = true; });
+  $('menuBtn').addEventListener('click', () => { if (!G) return; if (running) save(); $('menuSaveInfo').textContent = saveFailed ? 'ここでは じどうセーブが できないよ。セーブコードを つかってね' : lastSaveAt ? `じどうセーブ中（さいご ${hhmm(lastSaveAt)}）` : ''; $('menuVeil').hidden = false; showMenuPart('menuMain'); });
   $('resumeBtn').addEventListener('click', () => { $('menuVeil').hidden = true; });
   $('howBtn').addEventListener('click', () => { $('menuVeil').hidden = true; $('titleVeil').hidden = false; $('contBtn').hidden = false; });
-  $('resetBtn').addEventListener('click', () => { $('menuMain').hidden = true; $('menuConfirm').hidden = false; });
+  $('resetBtn').addEventListener('click', () => showMenuPart('menuConfirm'));
   $('resetNo').addEventListener('click', () => { $('menuVeil').hidden = true; });
   $('resetYes').addEventListener('click', () => { $('menuVeil').hidden = true; store.del(SAVE_KEY); start(true); });
 
