@@ -192,6 +192,7 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
   const cv = $('cv'), ctx = cv.getContext('2d');
   let cw = 0, ch = 0, dpr = 1;
   const HUD_H = 66;
+  const BOT_H = 60; // bottom strip kept clear for the やめる / 音 buttons
   function resize() {
     dpr = Math.min(2.5, window.devicePixelRatio || 1);
     cw = window.innerWidth; ch = window.innerHeight;
@@ -295,7 +296,7 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
 
   function setupStage() {
     const st = STAGES[stageIdx];
-    const availW = cw - 20, availH = ch - HUD_H - 20;
+    const availW = cw - 20, availH = ch - HUD_H - BOT_H - 20;
     const portrait = availH > availW;
     const ratio = Math.min(2.1, Math.max(1, (portrait ? availH / availW : availW / availH)));
     const longN = Math.max(st.n, Math.round(st.n * ratio));
@@ -313,7 +314,7 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
   }
 
   function layoutMaze() {
-    const availW = cw - 20, availH = ch - HUD_H - 20;
+    const availW = cw - 20, availH = ch - HUD_H - BOT_H - 20;
     cell = Math.floor(Math.min(availW / cols, availH / rows, 96));
     follow = false;
     if (cell < 30) { cell = 30; follow = true; }
@@ -688,16 +689,19 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
     ctx.fillStyle = STAGES[stageIdx].dark ? '#2B3A55' : '#DDEFD3'; ctx.fillRect(0, 0, cw, ch);
 
     const pp = playerPos();
-    const areaW = cw - 20, areaH = ch - HUD_H - 20;
+    const areaW = cw - 20, areaH = ch - HUD_H - BOT_H - 20;
     let ox, oy;
-    if (grab && !camReset) { ox = viewX; oy = viewY; } // hold still while the finger drags
+    // hold still while the finger drags, unless the croquette nears the top/bottom bars
+    const nearEdge = follow && (viewY + pp.y * cell < HUD_H + cell * 1.2 || viewY + pp.y * cell > ch - BOT_H - cell * 1.2 ||
+      viewX + pp.x * cell < cell * 1.2 || viewX + pp.x * cell > cw - cell * 1.2);
+    if (grab && !camReset && !nearEdge) { ox = viewX; oy = viewY; }
     else if (follow) {
       ox = mazeW <= areaW ? (cw - mazeW) / 2 : Math.min(10, Math.max(cw - 10 - mazeW, cw / 2 - pp.x * cell));
-      oy = mazeH <= areaH ? HUD_H + 10 + (areaH - mazeH) / 2 : Math.min(HUD_H + 10, Math.max(ch - 10 - mazeH, HUD_H + 10 + areaH / 2 - pp.y * cell));
+      oy = mazeH <= areaH ? HUD_H + 10 + (areaH - mazeH) / 2 : Math.min(HUD_H + 10, Math.max(ch - BOT_H - 10 - mazeH, HUD_H + 10 + areaH / 2 - pp.y * cell));
     } else {
       ox = Math.round((cw - mazeW) / 2); oy = Math.round(HUD_H + 10 + (areaH - mazeH) / 2);
     }
-    if (follow && !camReset && !grab) { ox = viewX + (ox - viewX) * 0.15; oy = viewY + (oy - viewY) * 0.15; }
+    if (follow && !camReset && (!grab || nearEdge)) { ox = viewX + (ox - viewX) * 0.15; oy = viewY + (oy - viewY) * 0.15; }
     camReset = false;
     viewX = ox; viewY = oy;
     ctx.save();
@@ -803,6 +807,9 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
     }
     ctx.globalAlpha = 1;
 
+    // bottom strip behind the buttons, so the maze never sits under them
+    ctx.fillStyle = 'rgba(255,253,246,0.95)'; ctx.fillRect(0, ch - BOT_H, cw, BOT_H);
+    ctx.fillStyle = '#1F3A68'; ctx.fillRect(0, ch - BOT_H, cw, 3);
     drawHUD();
 
     if (banner) {
