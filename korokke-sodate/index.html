@@ -31,6 +31,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 .row { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
 .who { background: rgba(20,40,73,.92); color: var(--paper); border: 2px solid var(--paper); border-radius: 14px; padding: 5px 10px 7px; flex: 1; min-width: 0; }
 .who .nm { font-family: var(--fd); font-size: 1rem; color: var(--koromo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.who .nl { display: flex; justify-content: space-between; align-items: center; gap: 4px; } .who .nm { min-width: 0; } .who .sn { display: block; overflow: hidden; text-overflow: ellipsis; }
 .who .st { font-size: .7rem; font-weight: 800; white-space: nowrap; }
 .bar { height: 9px; border-radius: 9px; background: rgba(120,120,130,.3); overflow: hidden; }
 .bar b { display: block; height: 100%; width: 0; border-radius: 9px; background: var(--koromo); transition: width .3s; }
@@ -74,6 +75,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 .mode small { display: block; font-family: var(--fb); font-weight: 800; font-size: .64rem; margin-top: 2px; }
 .mode.on { background: var(--koromo); }
 input { font: 800 1.15rem var(--fb); text-align: center; width: 100%; padding: 9px; border: 3px solid var(--ai); border-radius: 14px; background: #fff; color: var(--ai-deep); -webkit-user-select: text; user-select: text; }
+textarea { font: 500 .75rem monospace; width: 100%; padding: 8px; border: 2px solid var(--ai); border-radius: 12px; background: #fff; color: var(--ai-deep); resize: none; word-break: break-all; -webkit-user-select: text; user-select: text; }
+.cd { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.panel p.sv { font-size: .8rem; font-weight: 800; color: var(--koromo-dark); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .zu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
 .zu div { background: #F3EEE2; border-radius: 12px; padding: 4px 3px 7px; font-size: .68rem; font-weight: 800; line-height: 1.35; }
@@ -92,7 +96,8 @@ input { font: 800 1.15rem var(--fb); text-align: center; width: 100%; padding: 9
   <canvas id="cv"></canvas>
   <div class="hud" id="hud" hidden>
     <div class="row">
-      <div class="who"><span class="nm" id="nm"></span><span class="st" id="stg"></span><div class="bar"><b id="xp"></b></div></div>
+      <div class="who"><div class="nl"><span class="nm" id="nm"></span><span class="st" id="coin"></span></div><span class="st sn" id="stg"></span><div class="bar"><b id="xp"></b></div></div>
+      <button class="pill" id="saveBtn" type="button">💾<br>セーブ</button>
       <button class="pill" id="zuBtn" type="button">📖<br>ずかん</button>
       <button class="pill" id="menuBtn" type="button">⚙️<br>メニュー</button>
     </div>
@@ -126,6 +131,8 @@ input { font: 800 1.15rem var(--fb); text-align: center; width: 100%; padding: 9
     </div>
     <button class="btn" id="contBtn" type="button" hidden>つづきから</button>
     <button class="btn" id="newBtn" type="button">はじめる</button>
+    <p class="sv" id="titleS"></p>
+    <button class="pill" id="codeBtn2" type="button">🔑 セーブコードで つづきから</button>
   </div>
 
   <div class="panel" id="newP" hidden>
@@ -150,6 +157,18 @@ input { font: 800 1.15rem var(--fb); text-align: center; width: 100%; padding: 9
     <button class="btn sub" data-close type="button">とじる</button>
   </div>
 
+  <div class="panel" id="codeP" hidden>
+    <h2>セーブコード</h2>
+    <div id="codeOut" class="cd"><p>ほかのスマホやパソコンで つづきをするときの コードだよ。コピーして、メモなどに とっておこう。</p>
+    <textarea id="codeT" readonly rows="3" aria-label="いまのセーブコード"></textarea>
+    <button class="btn sub" id="copyBtn" type="button">コピーする</button></div>
+    <p>コードを もっているときは、ここに はりつけてね。</p>
+    <textarea id="codeI" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="セーブコードをいれる"></textarea>
+    <button class="btn sub" id="loadBtn" type="button">このコードで つづきから</button>
+    <p class="sv" id="codeM" role="status"></p>
+    <button class="btn" id="codeX" type="button">もどる</button>
+  </div>
+
   <div class="panel" id="menuP" hidden>
     <h2>メニュー</h2>
     <button class="btn sub" id="soundBtn" type="button"></button>
@@ -158,7 +177,8 @@ input { font: 800 1.15rem var(--fb); text-align: center; width: 100%; padding: 9
       <button class="mode" data-m="normal" type="button">ふつう</button>
       <button class="mode" data-m="hard" type="button">むずかしい</button>
     </div>
-    <p>じどうでほぞんされるよ。とじても、つづきからあそべるよ。</p>
+    <p class="sv" id="menuS"></p>
+    <button class="btn sub" id="codeBtn" type="button">🔑 セーブコード</button>
     <button class="btn sub" id="renewBtn" type="button">あたらしい子をそだてる</button>
     <button class="btn" data-close type="button">もどる</button>
   </div>
@@ -204,8 +224,11 @@ const NAMES = ['ころまる', 'ポテちゃん', 'ほくほく', 'さくたろ�
 const KEY = 'korokke-sodate-v1';
 let S = { zukan: {}, coins: 0, wears: [], sound: true, mode: 'easy', pet: null, friends: [] };
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && typeof o === 'object') S = Object.assign(S, o); } catch (e) {}
+let saveOK = true;
 if (!MODES[S.mode]) S.mode = 'easy';
-function save() { if (S.pet) S.pet.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { if (S.pet) S.pet.t = Date.now(); try { const j = JSON.stringify(S); localStorage.setItem(KEY, j); saveOK = localStorage.getItem(KEY) === j; } catch (e) { saveOK = false; } return saveOK; }
+const NG = 'この がめんでは セーブが のこらないみたい。Safari や Chrome で サイトを ひらくか、セーブコードを つかってね。';
+function when(t) { const d = new Date(t); return `${d.getMonth() + 1}がつ${d.getDate()}にち ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }
 const M = () => MODES[S.mode];
 const newPet = name => ({ name, stage: 0, xp: 0, form: null, s: [55, 60, 75, 85], foods: {}, miss: 0, zero: [0, 0, 0, 0], wear: null, crumbs: [], t: Date.now() });
 
@@ -249,7 +272,7 @@ function face(f, d = 1.2) { anim.face = f; anim.faceT = d; }
 function burst(x, y, e, n = 6, sp = 90) { for (let i = 0; i < n; i++) { const a = rand(0, TAU); parts.push({ x, y, vx: Math.cos(a) * sp * rand(.4, 1), vy: Math.sin(a) * sp * rand(.4, 1) - 50, e, l: 1, s: rand(16, 26) }); } }
 function floatT(x, y, t, col = '#D83A4E') { parts.push({ x, y, vx: 0, vy: -45, t, col, l: 1.3 }); }
 
-const PANELS = ['titleP', 'newP', 'msgP', 'zuP', 'menuP'];
+const PANELS = ['codeP', 'titleP', 'newP', 'msgP', 'zuP', 'menuP'];
 const open = () => PANELS.some(p => !$(p).hidden);
 function panel(id) { PANELS.forEach(p => $(p).hidden = p !== id); if (id) $(id).scrollTop = 0; }
 function setMode(m) {
@@ -272,7 +295,7 @@ function hud() {
   if (!P) return;
   const urgent = P.s.map(v => v < 25), k = [P.name, P.stage, Math.round(P.xp), P.s.map(Math.round), S.coins].join();
   if (k === hudCache) return; hudCache = k;
-  $('nm').textContent = P.name; $('stg').textContent = (adult() ? FORMS[P.form].n : STAGES[P.stage].n) + '　🪙' + S.coins;
+  $('nm').textContent = P.name; $('stg').textContent = (adult() ? FORMS[P.form].n : STAGES[P.stage].n); $('coin').textContent = '🪙' + S.coins;
   $('xp').style.width = (adult() ? 100 : clamp(P.xp / STAGES[P.stage].need * 100, 0, 100)) + '%';
   [...$('stats').children].forEach((d, i) => { d.querySelector('b').style.width = P.s[i] + '%'; d.classList.toggle('low', urgent[i]); });
   ['food', 'play', 'bath', 'sleep'].forEach((a, i) => document.querySelector(`[data-a=${a}]`).classList.toggle('call', urgent[i]));
@@ -606,7 +629,7 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => { if (!down || e.pointerId !== down.id || !P || open()) return; const x = e.clientX, y = e.clientY, d = Math.hypot(x - down.x, y - down.y); down.x = x; down.y = y; if (mode === 'room' && d > 3 && onPet(x, y)) stroke(x, y); if (mode === 'bath') scrub(x, y, d); if (mode === 'catch') G.x = x; });
 ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => down = null)); cv.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || !P || open()) return; const k = e.key;
+  if (/INPUT|TEXTAREA/.test(e.target.tagName) || !P || open()) return; const k = e.key;
   if (mode === 'room' && k >= '1' && k <= '5' && !e.repeat) act(['food', 'play', 'bath', 'sleep', 'wear'][k - 1]);
   if (mode === 'catch') { if (k === 'ArrowLeft') G.key = -1; if (k === 'ArrowRight') G.key = 1; } if (mode === 'cups' && k >= '1' && k <= '3') pickCup(k - 1);
   if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (mode === 'morph' && !e.repeat) morphTap(); if (mode === 'fry' && !e.repeat) pull(); if (mode === 'room') stroke(W / 2 + anim.x, floorY() - unit() * .5); if (mode === 'bath') scrub(W / 2, floorY() - unit() * .3, 25); }
@@ -614,7 +637,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (mode === 'catch' && e.key.startsWith('Arrow')) G.key = 0; });
 
 // ---------- panels ----------
-function marks() { document.querySelectorAll('.mode').forEach(b => { b.classList.toggle('on', b.dataset.m === S.mode); b.setAttribute('aria-pressed', b.dataset.m === S.mode); }); $('soundBtn').textContent = S.sound ? '🔊 おと：オン' : '🔇 おと：オフ'; }
+function marks() { $('menuS').textContent = saveOK ? 'じどうでも セーブされるよ。' + (S.pet ? 'さいごの セーブ：' + when(S.pet.t) : '') : NG; document.querySelectorAll('.mode').forEach(b => { b.classList.toggle('on', b.dataset.m === S.mode); b.setAttribute('aria-pressed', b.dataset.m === S.mode); }); $('soundBtn').textContent = S.sound ? '🔊 おと：オン' : '🔇 おと：オフ'; }
 document.querySelectorAll('.mode').forEach(b => b.onclick = () => { audio(); S.mode = b.dataset.m; marks(); sfx.tap(); save(); });
 NAMES.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.textContent = n; b.onclick = () => { $('nameIn').value = n; audio(); sfx.tap(); }; $('chips').append(b); });
 $('newBtn').onclick = () => { audio(); sfx.tap(); askNew(); };
@@ -629,6 +652,39 @@ $('zuBtn').onclick = () => {
   Object.entries(FORMS).forEach(([k, f]) => { const got = S.zukan[k]; if (got) n++; const d = document.createElement('div'), v = document.createElement('canvas'), s = document.createElement('small'); v.width = 200; v.height = 150; portrait(v, got ? solo(3, k) : (w, h) => { ell(w / 2, h * .6, w * .36, h * .25, '#CFC4AE'); txt('？', w / 2, h * .6, 46, '#fff', FD); }); s.textContent = got ? got + 'かい そだてた' : 'ヒント：' + f.h; d.append(v, got ? f.n : '？？？', s); box.append(d); });
   $('zuN').textContent = n + '/9'; panel('zuP');
 };
+$('saveBtn').onclick = () => {
+  audio(); if (mode !== 'room' || open()) return; tray(null); const ok = save(); ok ? sfx.coin() : sfx.no();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
+  if (ok) msg('セーブできたよ！', `${P.name}の きろくを のこしたよ（${when(P.t)}）。とじても、このスマホやパソコンで つづきから あそべるよ。`, 'あそぶ', null, '🔑 セーブコード', () => codes('room'), solo(P.stage, P.form, P.wear));
+  else msg('セーブできなかった…', NG, 'セーブコードをつかう', () => codes('room'), 'もどる', null, solo(P.stage, P.form, P.wear, 'sad'));
+};
+// portable save code: base64 of the same JSON that is stored locally
+let codeFrom = 'room';
+function toCode() { const b = new TextEncoder().encode(JSON.stringify(S)); let s = ''; b.forEach(v => s += String.fromCharCode(v)); return 'KS1.' + btoa(s); }
+function fromCode(t) {
+  t = t.replace(/\s/g, ''); if (!t.startsWith('KS1.')) return null;
+  try {
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.slice(4)), ch => ch.charCodeAt(0)))), num = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d, wk = v => WEARS.some(w => w.k === v) ? v : null, fk = v => Object.prototype.hasOwnProperty.call(FORMS, v) ? v : null;
+    const q = o.pet; if (!q || !Array.isArray(q.s) || q.s.length !== 4) return null; const stage = Math.floor(num(q.stage, 0, 3, 0)), foods = {}, zukan = {};
+    FOODS.forEach(f => { const n = num((q.foods || {})[f.k], 0, 9999, 0); if (n) foods[f.k] = n; }); Object.keys(FORMS).forEach(k => { const n = num((o.zukan || {})[k], 0, 9999, 0); if (n) zukan[k] = n; });
+    const pet = Object.assign(newPet(String(q.name || pick(NAMES)).slice(0, 8)), { stage, xp: num(q.xp, 0, 999, 0), form: stage === 3 ? fk(q.form) || 'potato' : null, s: q.s.map(v => num(v, 0, 100, 50)), foods, miss: num(q.miss, 0, 999, 0), wishes: num(q.wishes, 0, 9999, 0), wear: wk(q.wear), t: Math.min(Date.now(), num(q.t, 0, 9e15, Date.now())) });
+    return { zukan, coins: Math.floor(num(o.coins, 0, 99999, 0)), wears: WEARS.map(w => w.k).filter(k => Array.isArray(o.wears) && o.wears.includes(k)), sound: o.sound !== false, mode: MODES[o.mode] ? o.mode : 'easy', pet,
+      friends: (Array.isArray(o.friends) ? o.friends : []).filter(f => f && fk(f.form)).slice(-3).map(f => ({ name: String(f.name || '').slice(0, 8), form: f.form, wear: wk(f.wear) })) };
+  } catch (e) { return null; }
+}
+function codes(from) { codeFrom = from; $('codeOut').hidden = !S.pet; if (S.pet) { save(); $('codeT').value = toCode(); } $('codeI').value = ''; $('codeM').textContent = ''; panel('codeP'); }
+const codeBack = () => panel(codeFrom === 'title' ? 'titleP' : null);
+$('codeBtn').onclick = () => { audio(); sfx.tap(); codes('room'); }; $('codeBtn2').onclick = () => { audio(); sfx.tap(); codes('title'); }; $('codeX').onclick = () => { sfx.tap(); codeBack(); };
+$('copyBtn').onclick = async () => {
+  const t = $('codeT'); let ok = false; try { await navigator.clipboard.writeText(t.value); ok = true; } catch (e) { t.focus(); t.setSelectionRange(0, t.value.length); try { ok = document.execCommand('copy'); } catch (_) {} }
+  $('codeM').textContent = ok ? 'コピーできたよ！' : 'うえの コードを ながおしして コピーしてね。'; ok ? sfx.coin() : sfx.no();
+};
+$('loadBtn').onclick = () => {
+  audio(); $('codeI').blur(); const o = fromCode($('codeI').value); if (!o) { $('codeM').textContent = 'コードが ちがうみたい。はじめから おわりまで コピーできているか みてね。'; sfx.no(); return; }
+  const go = () => { S = o; P = S.pet; wish = null; hudCache = ''; anim.eat = null; panel(null); setMode('room'); marks(); back(); save(); sfx.up(); if (!speech) say('ただいま！', 3); };
+  if (!S.pet) return go(); const from = codeFrom;
+  msg('いれかえる？', `いまの「${S.pet.name}」と ずかんは、コードの「${o.pet.name}」の きろくに いれかわるよ。`, 'やめる', () => codes(from), 'いれかえる', go, solo(o.pet.stage, o.pet.form, o.pet.wear));
+};
 $('menuBtn').onclick = () => { if (busy()) return; sfx.tap(); marks(); panel('menuP'); };
 $('soundBtn').onclick = () => { S.sound = !S.sound; marks(); save(); audio(); sfx.tap(); };
 $('renewBtn').onclick = () => { if (adult()) return askNew(); msg('ほんとうに？', `いまの「${P.name}」とは おわかれして、さいしょからになるよ。`, 'やっぱりやめる', () => {}, 'さいしょからにする', () => { S.pet = P = null; save(); askNew(); }, solo(P.stage, P.form, P.wear, 'sad')); };
@@ -639,7 +695,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { hid
 addEventListener('pagehide', () => { if (P) save(); }); addEventListener('resize', resize);
 let last = 0;
 function frame(t) { const dt = last ? Math.min(.05, (t - last) / 1000) : 0; last = t; update(dt); draw(); requestAnimationFrame(frame); }
-if (S.pet) { $('contBtn').hidden = false; $('contBtn').textContent = `${S.pet.name}の つづきから`; $('newBtn').hidden = true; }
+if (S.pet) { $('contBtn').hidden = false; $('contBtn').textContent = `${S.pet.name}の つづきから`; $('newBtn').hidden = true; if (S.pet.t) $('titleS').textContent = 'さいごの セーブ：' + when(S.pet.t); }
+try { localStorage.setItem(KEY + '-test', '1'); saveOK = localStorage.getItem(KEY + '-test') === '1'; localStorage.removeItem(KEY + '-test'); } catch (e) { saveOK = false; }
+if (!saveOK) $('titleS').textContent = NG;
 resize(); marks(); portrait($('heroC'), hero); requestAnimationFrame(frame);
 window.__sodate = { get P() { return P; }, get S() { return S; }, get G() { return G; }, get mode() { return mode; }, get wish() { return wish; }, set wish(v) { wish = v; }, step(s) { for (let i = 0; i < s * 30; i++) update(1 / 30); }, feed, FOODS, evo, decide };
 })();
