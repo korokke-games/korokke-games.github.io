@@ -196,9 +196,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Mat
 
 // ---------- data ----------
 const MODES = {
-  easy:   { decay: .55, xp: 1.4, miss: 4, swaps: 2, swapT: .75, fall: .75, fryT: 6,  zone: 3.6 },
-  normal: { decay: 1,   xp: 1,   miss: 2, swaps: 4, swapT: .5,  fall: 1,   fryT: 5,  zone: 2 },
-  hard:   { decay: 1.7, xp: .9,  miss: 1, swaps: 7, swapT: .32, fall: 1.4, fryT: 3.6, zone: 1 },
+  easy:   { hint: 1, hintT: .9, decay: .55, xp: 1.4, miss: 4, swaps: 2, swapT: .75, fall: .75, fryT: 6,  zone: 3.6 },
+  normal: { hint: .8, hintT: .5, decay: 1,   xp: 1,   miss: 2, swaps: 4, swapT: .5,  fall: 1,   fryT: 5,  zone: 2 },
+  hard:   { hint: .6, hintT: .25, decay: 1.7, xp: .9,  miss: 1, swaps: 7, swapT: .32, fall: 1.4, fryT: 3.6, zone: 1 },
 };
 const STAGES = [{ n: 'じゃがいも赤ちゃん', need: 45 }, { n: 'ほくほくのたね', need: 70 }, { n: 'ころものこども', need: 90 }, { n: '', need: 1 }];
 const FOODS = [
@@ -367,7 +367,8 @@ function drawChar(o) {
   }
   if (o.dirt > 0) [[-.33, .02], [.3, .28], [.36, -.1], [-.2, .32]].slice(0, Math.ceil(o.dirt * 4)).forEach(([a, b]) => { ell(w * a, cy + h * b, w * .06, h * .05, 'rgba(84,42,20,.75)'); ell(w * (a + .05), cy + h * (b + .05), w * .025, h * .025, 'rgba(84,42,20,.75)'); });
   // face
-  const F = o.face || 'normal', ex = Math.min(w * .15, h * .3), ey = cy - h * .02, er = h * .062, lx = (o.look || 0) * er * .4, ink = '#2B1608';
+  const [tx, tz] = o.turn || [0, 0], fdx = tx * w * .2, fdy = tz * h * .17; c.save(); c.translate(fdx, fdy);
+  const F = o.face || 'normal', ex = Math.min(w * .15, h * .3), ey = cy - h * .02, er = h * .062, lx = (o.look || 0) * er * .4, ly = (o.lookY || 0) * er * .6, ink = '#2B1608';
   c.strokeStyle = ink; c.lineWidth = h * .032; c.lineCap = 'round';
   if (o.stage === 3) { ell(-ex, ey, er * 1.55, er * 1.7, '#fff'); ell(ex, ey, er * 1.55, er * 1.7, '#fff'); }
   const blink = F === 'normal' && (now + (o.seed || 0)) % 3.4 < .12;
@@ -375,7 +376,7 @@ function drawChar(o) {
     const x = s * ex;
     if (F === 'sleep' || blink) { if (o.stage === 3) ell(x, ey, er * 1.6, er * 1.75, '#E9B25A'); c.beginPath(); c.arc(x, ey - er * .3, er * .9, .2, Math.PI - .2); c.stroke(); }
     else if (F === 'happy') { if (o.stage === 3) ell(x, ey, er * 1.6, er * 1.75, '#FFE9BF'); c.beginPath(); c.arc(x, ey + er * .5, er, Math.PI + .2, TAU - .2); c.stroke(); }
-    else { ell(x + lx, ey, er, er * 1.15, ink); ell(x + lx - er * .3, ey - er * .4, er * .36, er * .36, '#fff'); if (F === 'sad') { c.beginPath(); c.moveTo(x - s * er * 1.3, ey - er * 2.3); c.lineTo(x + s * er, ey - er * 1.7); c.stroke(); } }
+    else { ell(x + lx, ey + ly, er, er * 1.15, ink); ell(x + lx - er * .3, ey + ly - er * .4, er * .36, er * .36, '#fff'); if (F === 'sad') { c.beginPath(); c.moveTo(x - s * er * 1.3, ey - er * 2.3); c.lineTo(x + s * er, ey - er * 1.7); c.stroke(); } }
     ell(s * ex * 1.75, ey + h * .12, er * 1.05, er * .7, 'rgba(240,90,90,.5)');
   });
   const my = ey + h * .13; c.lineWidth = h * .028; c.strokeStyle = ink;
@@ -384,10 +385,11 @@ function drawChar(o) {
   else if (F === 'sad') { c.beginPath(); c.arc(0, my + h * .07, h * .05, Math.PI + .3, TAU - .3); c.stroke(); }
   else if (F === 'sleep') ell(0, my + h * .02, h * .025, h * .025, '#8E2430');
   else { c.beginPath(); c.arc(0, my - h * .02, h * .05, .25, Math.PI - .25); c.stroke(); }
+  c.restore();
   // wear
   const ty = cy - h * .47, z = o.stage === 0 ? h * .02 : 0;
   if (o.wear === 'ribbon' || o.wear === 'flower') emo(o.wear === 'ribbon' ? '🎀' : '🌸', w * .27, cy - h * .38, h * .32, .35);
-  if (o.wear === 'glass') { c.strokeStyle = '#1F3A68'; c.lineWidth = h * .035; [-1, 1].forEach(s => { c.beginPath(); c.arc(s * ex, ey, er * 2, 0, TAU); c.stroke(); }); if (ex > er * 2) { c.beginPath(); c.moveTo(-ex + er * 2, ey); c.lineTo(ex - er * 2, ey); c.stroke(); } }
+  if (o.wear === 'glass') { c.save(); c.translate(fdx, fdy); c.strokeStyle = '#1F3A68'; c.lineWidth = h * .035; [-1, 1].forEach(s => { c.beginPath(); c.arc(s * ex, ey, er * 2, 0, TAU); c.stroke(); }); if (ex > er * 2) { c.beginPath(); c.moveTo(-ex + er * 2, ey); c.lineTo(ex - er * 2, ey); c.stroke(); } c.restore(); }
   if (o.wear === 'hat') { c.fillStyle = '#26272F'; ell(0, ty + z, h * .33, h * .06, '#26272F'); rr(-h * .21, ty - h * .36, h * .42, h * .37, h * .04); c.fillStyle = '#26272F'; c.fill(); c.fillStyle = '#D83A4E'; c.fillRect(-h * .21, ty - h * .09, h * .42, h * .07); }
   if (o.wear === 'cap') { c.fillStyle = '#2F6FD0'; c.beginPath(); c.arc(0, ty + h * .04, h * .27, Math.PI, TAU); c.closePath(); c.fill(); ell(h * .25, ty + h * .04, h * .22, h * .05, '#1F4F9C'); txt('コ', 0, ty - h * .08, h * .17, '#fff', FD); }
   if (o.wear === 'crown') { c.fillStyle = '#FFC91F'; c.strokeStyle = '#A8730A'; c.lineWidth = h * .015; c.beginPath(); c.moveTo(-h * .23, ty + h * .05); [[-.26, -.24], [-.12, -.08], [0, -.3], [.12, -.08], [.26, -.24], [.23, .05]].forEach(([a, b]) => c.lineTo(h * a, ty + h * b)); c.closePath(); c.fill(); c.stroke(); ell(0, ty - h * .02, h * .035, h * .035, '#D83A4E'); }
@@ -441,7 +443,7 @@ function tray(kind) {
   $('tray').dataset.k = kind; $('tray').hidden = false; const box = $('items'); box.textContent = '';
   const mk = (e, n, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'it ' + (cls || ''); const i = document.createElement('i'); i.textContent = e; b.append(i, n); b.onclick = fn; box.append(b); return b; };
   if (kind === 'food') { $('trayT').textContent = 'なにをたべる？'; FOODS.forEach(f => mk(f.e, f.n, () => feed(f))); }
-  if (kind === 'play') { $('trayT').textContent = 'なにしてあそぶ？'; mk('🧺', 'キャッチ', startCatch).style.gridColumn = 'span 3'; mk('🥣', 'どのおわん？', startCups).style.gridColumn = 'span 3'; }
+  if (kind === 'play') { $('trayT').textContent = 'なにしてあそぶ？'; [['🧺', 'キャッチ', startCatch], ['🥣', 'どのおわん？', startCups], ['👉', 'こっちむいてホイ', startHoi]].forEach(([e, n, f]) => mk(e, n, f).style.gridColumn = 'span 2'); }
   if (kind === 'wear') { $('trayT').textContent = 'おしゃれ　🪙' + S.coins; WEARS.forEach(w => { const own = S.wears.includes(w.k); mk(w.e, own ? w.n : '🪙' + w.p, () => dress(w), (P.wear === w.k ? 'on' : '') + (own ? '' : ' lock')).setAttribute('aria-label', w.n); }); }
 }
 function feed(f) {
@@ -482,6 +484,12 @@ function cupRound() { G.pos = [0, 1, 2]; G.ball = Math.floor(Math.random() * 3);
 function endPlay(coins, line) {
   S.coins += coins; add(1, 24); add(3, -9); add(0, -4); add(2, -5); gain(9); grant('play'); save(); sfx.coin();
   msg('あそんだよ！', `${line}　🪙${coins}コイン もらった！`, 'おへやにもどる', () => { setMode('room'); say('たのしかった！'); face('happy', 2); evo(); }, null, null, solo(P.stage, P.form, P.wear));
+}
+// i and j in G.a are table slots (not bowl numbers): the drawing and the final swap must agree on that
+function cupAt(k, s) {
+  const slot = G.pos[k]; let x = cupX(slot), z = 0;
+  if (G.a) { const o = slot === G.a.i ? G.a.j : slot === G.a.j ? G.a.i : -1; if (o >= 0) { const t = Math.min(1, G.a.t), e = t * t * (3 - 2 * t); x += (cupX(o) - x) * e; z = Math.sin(t * Math.PI) * s * .3 * (slot === G.a.i ? 1 : -1); } }
+  return { x, z };
 }
 const cupX = i => W / 2 + (i - 1) * Math.min(W * .3, 170);
 
@@ -548,7 +556,7 @@ function update(dt) {
     top('ゆびで ゴシゴシ あらってあげよう！　' + Math.round(P.s[2]) + '%'); G.foam = G.foam.filter(f => (f.l -= dt) > 0); if (P.s[2] >= 100) endCare(2, 'ピカピカ〜！', 10);
   } else if (mode === 'sleep') {
     top('すやすや…　げんき ' + Math.round(P.s[3]) + '%'); add(3, 11 * dt); if ((G.z -= dt) <= 0) { G.z = 1.4; sfx.zz(); parts.push({ x: W / 2 + unit() * .3, y: floorY() - unit() * .6, vx: 14, vy: -34, t: 'Z', col: '#fff', l: 2 }); } if (P.s[3] >= 100) endCare(3, 'よくねた〜！', 10);
-  } else if (mode === 'catch') updCatch(dt); else if (mode === 'cups') updCups(dt);
+  } else if (mode === 'catch') updCatch(dt); else if (mode === 'cups') updCups(dt); else if (mode === 'hoi') updHoi(dt);
   else if (mode === 'morph') { top(P.stage === 0 ? `タップで もみもみ！ あと${G.max - G.n}かい` : ['こむぎこを つけよう！', 'たまごを つけよう！', 'パンこを つけよう！'][Math.min(2, Math.floor(G.n / 3))] + '（タップ）'); G.hit *= Math.pow(.004, dt); if (G.done && (G.done -= dt) <= 0) grown(); }
   else if (mode === 'fry') { const o = fryState(); G.t += dt; if (Math.random() < dt * 14) sfx.oil(); const n = fryState(); if (n === 1 && o === 0) sfx.love(); top(n === 0 ? (G.early ? 'まだしろいよ！もうちょっと…' : 'ジュワ〜…きつねいろになるまで まってね') : n === 1 ? 'きつねいろ！ いまだ！' : 'あわわ、こげちゃう！'); if (G.t > M().fryT + M().zone + 3) pull(true); }
   if (mode !== 'title' && (saveT += dt) > 5) { saveT = 0; save(); }
@@ -565,11 +573,57 @@ function updCups(dt) {
   if (G.st === 'show') { top(`${G.r + 1}/3　おいもは どこ？ よーくみててね`); if (G.t <= 0) { G.st = 'mix'; G.a = null; } }
   else if (G.st === 'mix') {
     if (!G.a) { if (G.sw-- <= 0) { G.st = 'pick'; return; } const i = Math.floor(Math.random() * 3); G.a = { i, j: (i + 1 + Math.floor(Math.random() * 2)) % 3, t: 0 }; tone(400, .06, .04); }
-    G.a.t += dt / M().swapT; if (G.a.t >= 1) { const { i, j } = G.a; [G.pos[i], G.pos[j]] = [G.pos[j], G.pos[i]]; G.a = null; }
+    G.a.t += dt / M().swapT; if (G.a.t >= 1) { const { i, j } = G.a; G.pos = G.pos.map(s => s === i ? j : s === j ? i : s); G.a = null; }
   } else if (G.st === 'pick') top('どのおわん？ タップしてね！');
   else if (G.t <= 0) { G.r++; if (G.r >= 3) endPlay(2 + G.win * 4, `3かいのうち ${G.win}かい あたり！`); else cupRound(); }
 }
 function pickCup(slot) { if (G.st !== 'pick') return; G.sel = G.pos.indexOf(slot); const ok = G.sel === G.ball; if (ok) { G.win++; sfx.coin(); burst(cupX(slot), floorY() - 60, '✨', 8); } else sfx.bad(); top(ok ? 'せいかい！ やったー！' : 'ざんねん！ ここだったよ'); G.st = 'open'; G.t = 1.6; }
+
+// ---------- kocchi muite hoi ----------
+const DIR = [[0, -1], [-1, 0], [0, 1], [1, 0]], HANDS = ['✊', '✌️', '✋'], FING = ['👆', '👈', '👇', '👉'];
+function startHoi() { if (busy()) return; G = { r: 0, win: 0 }; setMode('hoi'); $('modebar').hidden = true; hoiRound(); }
+function hoiRound() { G.st = 'jan'; G.t = 0; G.aiko = false; G.me = G.pc = -1; G.my = G.dir = -1; }
+function hoiBtns() {
+  const s = Math.min(H * .14, W * .2, 88), g = s * .16, y = H - s - Math.max(18, H * .035);
+  if (G.st === 'jan') { const q = s * 1.2; return [0, 1, 2].map(i => ({ v: i, x: W / 2 + (i - 1) * (q + g), y: y - q * .1, s: q, e: HANDS[i] })); }
+  if (G.st === 'aim') return [{ v: 0, x: W / 2, y: y - s - g }, { v: 1, x: W / 2 - s - g, y }, { v: 2, x: W / 2, y }, { v: 3, x: W / 2 + s + g, y }].map(b => Object.assign(b, { s }));
+  return [];
+}
+function hoiPick(v) {
+  if (G.st === 'jan' && v < 3) {
+    G.me = v; G.pc = Math.floor(Math.random() * 3); const d = (G.pc - G.me + 3) % 3; // rock < paper etc: 1 = player wins
+    G.atk = d === 1; G.aiko = d === 0; G.st = 'res'; G.t = G.aiko ? 1 : 1.5; sfx.tap(); if (d === 1) sfx.love();
+  } else if (G.st === 'aim' && G.t > .5) {
+    G.my = v; G.st = 'hoi'; G.t = 1.9; const same = G.my === G.dir; G.ok = G.atk ? same : !same;
+    if (G.ok) { G.win++; sfx.coin(); burst(W / 2, H * .3, '✨', 8); } else sfx.bad();
+  }
+}
+function updHoi(dt) {
+  const n = `${G.r + 1}/3　`;
+  if (G.st === 'jan') top(n + (G.aiko ? 'あいこで… しょ！' : 'じゃんけん… ぽん！'));
+  else if (G.st === 'res') { top(n + (G.aiko ? 'あいこ！ もういっかい' : G.atk ? 'かった！ きみが ゆびをさす ばん' : 'まけた〜 ちがうほうへ よけて！')); if ((G.t -= dt) <= 0) { if (G.aiko) G.st = 'jan'; else { G.st = 'aim'; G.t = 0; G.dir = Math.floor(Math.random() * 4); G.peek = Math.random() < M().hint ? G.dir : (G.dir + 1 + Math.floor(Math.random() * 3)) % 4; } } }
+  else if (G.st === 'aim') { G.t += dt; top(n + 'こっちむいて…　' + (G.atk ? 'めを みて さそう！' : 'めを みて よけて！')); }
+  else if (G.st === 'hoi') { top(n + 'ホイ！　' + (G.ok ? (G.atk ? 'あたり！ やったー！' : 'よけた！ すごい！') : G.atk ? 'はずれちゃった' : 'つられちゃった〜')); if ((G.t -= dt) <= 0) { G.r++; if (G.r >= 3) endPlay(2 + G.win * 4, `3かいのうち ${G.win}かい せいこう！`); else hoiRound(); } }
+}
+function arrow(x, y, s, d, col) { c.save(); c.translate(x, y); c.rotate([-Math.PI / 2, Math.PI, Math.PI / 2, 0][d]); c.fillStyle = col; c.beginPath(); c.moveTo(s * .5, 0); c.lineTo(0, -s * .46); c.lineTo(0, -s * .17); c.lineTo(-s * .46, -s * .17); c.lineTo(-s * .46, s * .17); c.lineTo(0, s * .17); c.lineTo(0, s * .46); c.closePath(); c.fill(); c.restore(); }
+function kid(x, y, r, d, sad) {
+  const [a, b] = d >= 0 ? DIR[d] : [0, 0]; ell(x, y - r * .12, r * 1.06, r * 1.04, '#5A3A22'); ell(x, y + r * .06, r * .95, r * .9, '#F6D3B3'); const fx = x + a * r * .42, fy = y + (b > 0 ? 0 : r * .1) + b * r * .3;
+  [-1, 1].forEach(s => { ell(fx + s * r * .28, fy, r * .09, r * .12, '#2B1608'); ell(fx + s * r * .48, fy + r * .22, r * .13, r * .08, 'rgba(240,90,90,.45)'); });
+  c.strokeStyle = '#2B1608'; c.lineWidth = r * .07; c.lineCap = 'round'; c.beginPath(); if (sad) c.arc(fx, fy + r * .42, r * .14, Math.PI + .3, TAU - .3); else c.arc(fx, fy + r * .2, r * .16, .25, Math.PI - .25); c.stroke();
+}
+function drawHoi() {
+  c.fillStyle = '#FFE3B8'; c.fillRect(0, 0, W, H); c.save(); c.translate(W / 2, H * .34); c.fillStyle = 'rgba(232,165,62,.22)'; for (let i = 0; i < 14; i++) { c.rotate(TAU / 14); c.beginPath(); c.moveTo(0, 0); c.lineTo(-W * .1 - 40, -W - H); c.lineTo(W * .1 + 40, -W - H); c.fill(); } c.restore();
+  const u = Math.min(W * .6, H * .4, 330), y = H * .5, cx = W / 2, mid = H * .585, r = Math.min(H * .06, 46), mx = H < 520 ? cx - Math.min(W * .3, 190) : cx, hoi = G.st === 'hoi';
+  let turn = [0, 0], look = 0, lookY = 0;
+  if (hoi && G.atk) turn = DIR[G.dir]; else if (G.st === 'aim' && (G.t + .35) % 1.7 > 1.7 - M().hintT) { [look, lookY] = DIR[G.peek]; look *= 1.5; lookY *= 1.3; }
+  pet({ x: cx, y, u, hop: G.st === 'aim' ? Math.abs(Math.sin(now * 5)) * 6 : 0, dirt: 0, turn, look, lookY, face: hoi ? (G.ok ? (G.atk ? 'eat' : 'sad') : 'happy') : G.st === 'res' && !G.aiko ? (G.atk ? 'sad' : 'happy') : 'normal' });
+  if (G.st === 'res') { emo(HANDS[G.pc], cx + u * .5, y - u * .06, u * .28); emo(HANDS[G.me], mx, mid + r * .4, r * 2.1); txt('きみ', mx - r * 2.2, mid + r * .4, 18, '#142849'); }
+  if (G.st === 'aim' || hoi) {
+    if (G.atk) { if (hoi) emo(FING[G.my], mx + DIR[G.my][0] * r, mid + DIR[G.my][1] * r * .3, r * 2.2); else emo('☝️', mx + Math.sin(now * 6) * 8, mid, r * 1.9); }
+    else { kid(mx, mid + r * .3, r, hoi ? G.my : -1, hoi && !G.ok); const px = cx + u * .52, py = y - u * .16; if (hoi) emo(FING[G.dir], px + DIR[G.dir][0] * 8, py + DIR[G.dir][1] * 14, u * .3); else emo('☝️', px + Math.sin(now * 6) * 6, py, u * .24); }
+  }
+  hoiBtns().forEach(b => { c.fillStyle = '#1F3A68'; rr(b.x - b.s / 2, b.y - b.s / 2 + 5, b.s, b.s, b.s * .26); c.fill(); c.fillStyle = b.e ? '#FFFDF6' : '#E8A53E'; c.strokeStyle = '#1F3A68'; c.lineWidth = 3; rr(b.x - b.s / 2, b.y - b.s / 2, b.s, b.s, b.s * .26); c.fill(); c.stroke(); if (b.e) emo(b.e, b.x, b.y, b.s * .6); else arrow(b.x, b.y, b.s * .62, b.v, '#142849'); });
+}
 
 // ---------- draw ----------
 function draw() {
@@ -592,13 +646,13 @@ function draw() {
     c.fillStyle = '#FBE3B4'; c.fillRect(0, 0, W, H); const s = Math.min(W * .27, 150), y = fy - 20; pet({ y: y - s * 1.25, u: u * .7, face: G.st === 'open' ? (G.sel === G.ball ? 'happy' : 'sad') : 'normal', dirt: 0, hop: 0 });
     c.fillStyle = '#B8763A'; c.fillRect(0, y - s * .35, W, H); c.fillStyle = '#D9A566'; c.fillRect(0, y - s * .35, W, 10);
     [0, 1, 2].forEach(k => {
-      const slot = G.pos[k]; let x = cupX(slot), yy = y + s * .25, z = 0;
-      if (G.a) { const o = slot === G.a.i ? G.a.j : slot === G.a.j ? G.a.i : -1; if (o >= 0) { const t = G.a.t, e = t * t * (3 - 2 * t); x += (cupX(o) - x) * e; z = Math.sin(t * Math.PI) * s * .3 * (slot === G.a.i ? 1 : -1); } }
+      const { x, z } = cupAt(k, s); let yy = y + s * .25;
       const up = G.st === 'show' ? clamp(G.t / .4, 0, 1) : G.st === 'open' && (k === G.sel || k === G.ball) ? 1 : 0;
       if (up && k === G.ball) drawChar({ stage: 0, x, y: yy, u: s * .75, face: 'happy' });
       yy += z - up * s * .7; c.fillStyle = '#D83A4E'; c.strokeStyle = '#7E1A28'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - s * .44, yy); c.bezierCurveTo(x - s * .42, yy - s * .62, x + s * .42, yy - s * .62, x + s * .44, yy); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#FFFDF6'; c.fillRect(x - s * .18, yy - s * .54, s * .36, s * .09); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x - s * .43, yy - s * .1, s * .86, s * .05);
     });
-  } else if (mode === 'morph') { room(false); pet({ sq: G.hit * .22, hop: 0, face: 'happy', dirt: 0, rot: G.hit * .06 * (G.n % 2 ? 1 : -1) }); }
+  } else if (mode === 'hoi') drawHoi();
+  else if (mode === 'morph') { room(false); pet({ sq: G.hit * .22, hop: 0, face: 'happy', dirt: 0, rot: G.hit * .06 * (G.n % 2 ? 1 : -1) }); }
   else if (mode === 'fry') {
     c.fillStyle = '#F3E6CC'; c.fillRect(0, 0, W, H); const y = fy - u * .25, pw = Math.min(W * .47, u * 1), ph = pw * .5, m = M(), k = clamp(G.t / m.fryT, 0, 1), ov = clamp((G.t - m.fryT - m.zone) / 2, 0, 1);
     c.fillStyle = '#3B4048'; c.beginPath(); c.moveTo(cx - pw, y); c.quadraticCurveTo(cx - pw * .85, y + ph * 1.75, cx, y + ph * 1.75); c.quadraticCurveTo(cx + pw * .85, y + ph * 1.75, cx + pw, y); c.fill(); ell(cx, y, pw, ph, '#565D68'); ell(cx, y, pw * .92, ph * .9, '#F0B93C');
@@ -624,6 +678,7 @@ cv.addEventListener('pointerdown', e => {
     if (i >= 0) { const [a, b] = P.crumbs.splice(i, 1)[0]; add(2, 5); gain(2); S.coins++; sfx.coin(); burst(W * a, floorY() + unit() * b, '✨', 4); floatT(W * a, floorY() - 10, 'おそうじ！ 🪙+1'); }
     else if (onPet(x, y)) stroke(x, y); else if (!anim.eat) { $('tray').hidden = true; const l = Math.max(0, W / 2 - unit() * .62); anim.tx = clamp(x - W / 2, -l, l); anim.wait = 4; }
   } else if (mode === 'bath') scrub(x, y, 25); else if (mode === 'catch') G.x = x; else if (mode === 'morph') morphTap();
+  else if (mode === 'hoi') { const b = hoiBtns().find(b => Math.abs(x - b.x) < b.s * .57 && Math.abs(y - b.y) < b.s * .57); if (b) hoiPick(b.v); }
   else if (mode === 'cups') { const i = [0, 1, 2].find(i => Math.abs(x - cupX(i)) < Math.min(W * .15, 85)); if (i != null && y > floorY() - 140) pickCup(i); }
 });
 cv.addEventListener('pointermove', e => { if (!down || e.pointerId !== down.id || !P || open()) return; const x = e.clientX, y = e.clientY, d = Math.hypot(x - down.x, y - down.y); down.x = x; down.y = y; if (mode === 'room' && d > 3 && onPet(x, y)) stroke(x, y); if (mode === 'bath') scrub(x, y, d); if (mode === 'catch') G.x = x; });
@@ -632,6 +687,7 @@ addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA/.test(e.target.tagName) || !P || open()) return; const k = e.key;
   if (mode === 'room' && k >= '1' && k <= '5' && !e.repeat) act(['food', 'play', 'bath', 'sleep', 'wear'][k - 1]);
   if (mode === 'catch') { if (k === 'ArrowLeft') G.key = -1; if (k === 'ArrowRight') G.key = 1; } if (mode === 'cups' && k >= '1' && k <= '3') pickCup(k - 1);
+  if (mode === 'hoi' && !e.repeat) { if (G.st === 'jan' && k >= '1' && k <= '3') hoiPick(k - 1); const d = ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].indexOf(k); if (G.st === 'aim' && d >= 0) hoiPick(d); }
   if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (mode === 'morph' && !e.repeat) morphTap(); if (mode === 'fry' && !e.repeat) pull(); if (mode === 'room') stroke(W / 2 + anim.x, floorY() - unit() * .5); if (mode === 'bath') scrub(W / 2, floorY() - unit() * .3, 25); }
 });
 addEventListener('keyup', e => { if (mode === 'catch' && e.key.startsWith('Arrow')) G.key = 0; });
@@ -699,7 +755,7 @@ if (S.pet) { $('contBtn').hidden = false; $('contBtn').textContent = `${S.pet.na
 try { localStorage.setItem(KEY + '-test', '1'); saveOK = localStorage.getItem(KEY + '-test') === '1'; localStorage.removeItem(KEY + '-test'); } catch (e) { saveOK = false; }
 if (!saveOK) $('titleS').textContent = NG;
 resize(); marks(); portrait($('heroC'), hero); requestAnimationFrame(frame);
-window.__sodate = { get P() { return P; }, get S() { return S; }, get G() { return G; }, get mode() { return mode; }, get wish() { return wish; }, set wish(v) { wish = v; }, step(s) { for (let i = 0; i < s * 30; i++) update(1 / 30); }, feed, FOODS, evo, decide };
+window.__sodate = { get P() { return P; }, get S() { return S; }, get G() { return G; }, get mode() { return mode; }, get wish() { return wish; }, set wish(v) { wish = v; }, cupAt, hoiBtns, step(s) { for (let i = 0; i < s * 30; i++) update(1 / 30); }, feed, FOODS, evo, decide };
 })();
 </script>
 
