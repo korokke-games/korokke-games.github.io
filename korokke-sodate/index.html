@@ -41,8 +41,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 .stats .low b { background: var(--beni); } .stats .low span { color: var(--beni); }
 .stats .bar b { background: #57B25F; }
 .acts { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 max(8px, env(safe-area-inset-right, 0px)) max(10px, calc(env(safe-area-inset-bottom, 0px) + 6px)) max(8px, env(safe-area-inset-left, 0px)); max-width: 620px; margin: 0 auto; }
-.acts .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-.act { background: var(--paper); border: 3px solid var(--ai); border-radius: 16px; box-shadow: 0 4px 0 var(--ai); padding: 5px 0 6px; font-weight: 800; font-size: .76rem; cursor: pointer; white-space: nowrap; }
+.acts .grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.act { background: var(--paper); border: 3px solid var(--ai); border-radius: 16px; box-shadow: 0 4px 0 var(--ai); padding: 5px 0 6px; font-weight: 800; font-size: .72rem; cursor: pointer; white-space: nowrap; }
 .act i { display: block; font-style: normal; font-size: 1.65rem; line-height: 1.2; }
 .act.call { background: #FFE08A; animation: call .7s ease-in-out infinite alternate; }
 @keyframes call { to { transform: translateY(-5px); } }
@@ -84,7 +84,7 @@ textarea { font: 500 .75rem monospace; width: 100%; padding: 8px; border: 2px so
 .zu canvas { width: 100%; height: auto; aspect-ratio: 4/3; display: block; }
 .zu small { display: block; color: var(--koromo-dark); font-weight: 800; font-size: .64rem; }
 :focus-visible { outline: 3px solid var(--beni); outline-offset: 2px; }
-@media (max-width: 350px) { .stats span { font-size: .62rem; } .pill { font-size: .66rem; padding: 4px 6px; } .act { font-size: .64rem; } .it { font-size: .58rem; } }
+@media (max-width: 350px) { .stats span { font-size: .62rem; } .pill { font-size: .66rem; padding: 4px 6px; } .act { font-size: .6rem; } .it { font-size: .58rem; } }
 @media (max-height: 520px) {
   .hud { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .act i { display: inline; font-size: 1.1rem; } .act { padding: 4px 0; }
   .it { min-height: 44px; } .tray { padding: 5px; }
@@ -116,6 +116,7 @@ textarea { font: 500 .75rem monospace; width: 100%; padding: 8px; border: 2px so
       <button class="act" data-a="bath" type="button"><i>🛁</i>おふろ</button>
       <button class="act" data-a="sleep" type="button"><i>🌙</i>ねる</button>
       <button class="act" data-a="wear" type="button"><i>🎩</i>おしゃれ</button>
+      <button class="act" data-a="plaza" type="button"><i>🌳</i>ひろば</button>
     </div>
   </div>
   <div class="top" id="top" hidden><div id="topT"></div></div>
@@ -224,7 +225,12 @@ const NAMES = ['ころまる', 'ポテちゃん', 'ほくほく', 'さくたろ�
 const KEY = 'korokke-sodate-v1';
 let S = { zukan: {}, coins: 0, wears: [], sound: true, mode: 'easy', pet: null, friends: [] };
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && typeof o === 'object') S = Object.assign(S, o); } catch (e) {}
-let saveOK = true;
+// older versions kept only the last 3 grown-ups; bring the others back from the zukan counts (their names were not stored)
+function migrate(o) {
+  if (o.plaza) return o; const have = {}; o.friends.forEach(f => have[f.form] = (have[f.form] || 0) + 1); if (o.pet && o.pet.stage === 3) have[o.pet.form] = (have[o.pet.form] || 0) + 1;
+  const lost = []; Object.keys(FORMS).forEach(k => { for (let i = (have[k] || 0); i < Math.min(o.zukan[k] || 0, 30); i++) lost.push({ name: '', form: k, wear: null }); }); o.friends = lost.concat(o.friends).slice(-100); o.plaza = 1; return o;
+}
+let saveOK = true; migrate(S);
 if (!MODES[S.mode]) S.mode = 'easy';
 function save() { if (S.pet) S.pet.t = Date.now(); try { const j = JSON.stringify(S); localStorage.setItem(KEY, j); saveOK = localStorage.getItem(KEY) === j; } catch (e) { saveOK = false; } return saveOK; }
 const NG = 'この がめんでは セーブが のこらないみたい。Safari や Chrome で サイトを ひらくか、セーブコードを つかってね。';
@@ -278,7 +284,7 @@ function panel(id) { PANELS.forEach(p => $(p).hidden = p !== id); if (id) $(id).
 function setMode(m) {
   mode = m; const room = m === 'room';
   $('hud').hidden = !room; $('acts').hidden = !room; $('tray').hidden = true;
-  $('top').hidden = room || m === 'title'; $('modebar').hidden = !(m === 'bath' || m === 'sleep' || m === 'catch' || m === 'cups' || m === 'fry');
+  $('top').hidden = room || m === 'title'; $('modebar').hidden = !(m === 'bath' || m === 'sleep' || m === 'catch' || m === 'cups' || m === 'fry' || m === 'plaza');
   anim.x = anim.tx = 0; down = null; if (room) { speech = null; hud(); } layout();
 }
 const top = t => { if ($('topT').textContent !== t) $('topT').textContent = t; };
@@ -465,6 +471,7 @@ function act(a) {
     if (a === 'play' && P.s[3] < 12) { say('ねむくて あそべないよ…'); face('sad'); sfx.no(); return; }
     return tray(a);
   }
+  if (a === 'plaza') return startPlaza();
   if (a === 'bath') { if (P.s[2] > 90) { say('もうピカピカだよ！'); sfx.no(); return; } G = { foam: [], s0: P.s[2] }; setMode('bath'); $('modeBtn').textContent = 'あがる'; }
   if (a === 'sleep') { if (P.s[3] > 85) { say('まだねむくないよ〜'); sfx.no(); return; } G = { s0: P.s[3], z: 0 }; setMode('sleep'); $('modeBtn').textContent = 'おこす'; }
 }
@@ -524,7 +531,7 @@ function pull(auto) {
   msg(F.n + 'になった！', `${first ? '【ずかんに とうろく！】' : ''}${P.name}は りっぱなコロッケにそだったよ。${F.d}　🪙+20`, 'もっといっしょにあそぶ', () => { say('そだててくれて ありがとう！', 3); face('happy', 3); }, 'つぎの子をそだてる', askNew, solo(3, P.form, P.wear));
 }
 function askNew() {
-  if (P && adult()) { S.friends.push({ name: P.name, form: P.form, wear: P.wear }); S.friends = S.friends.slice(-3); S.pet = P = null; save(); }
+  if (P && adult()) { S.friends.push({ name: P.name, form: P.form, wear: P.wear }); S.friends = S.friends.slice(-100); S.pet = P = null; save(); }
   setMode('title'); $('nameIn').value = pick(NAMES); marks(); panel('newP');
 }
 
@@ -556,7 +563,7 @@ function update(dt) {
     top('ゆびで ゴシゴシ あらってあげよう！　' + Math.round(P.s[2]) + '%'); G.foam = G.foam.filter(f => (f.l -= dt) > 0); if (P.s[2] >= 100) endCare(2, 'ピカピカ〜！', 10);
   } else if (mode === 'sleep') {
     top('すやすや…　げんき ' + Math.round(P.s[3]) + '%'); add(3, 11 * dt); if ((G.z -= dt) <= 0) { G.z = 1.4; sfx.zz(); parts.push({ x: W / 2 + unit() * .3, y: floorY() - unit() * .6, vx: 14, vy: -34, t: 'Z', col: '#fff', l: 2 }); } if (P.s[3] >= 100) endCare(3, 'よくねた〜！', 10);
-  } else if (mode === 'catch') updCatch(dt); else if (mode === 'cups') updCups(dt); else if (mode === 'hoi') updHoi(dt);
+  } else if (mode === 'catch') updCatch(dt); else if (mode === 'cups') updCups(dt); else if (mode === 'hoi') updHoi(dt); else if (mode === 'plaza') updPlaza(dt);
   else if (mode === 'morph') { top(P.stage === 0 ? `タップで もみもみ！ あと${G.max - G.n}かい` : ['こむぎこを つけよう！', 'たまごを つけよう！', 'パンこを つけよう！'][Math.min(2, Math.floor(G.n / 3))] + '（タップ）'); G.hit *= Math.pow(.004, dt); if (G.done && (G.done -= dt) <= 0) grown(); }
   else if (mode === 'fry') { const o = fryState(); G.t += dt; if (Math.random() < dt * 14) sfx.oil(); const n = fryState(); if (n === 1 && o === 0) sfx.love(); top(n === 0 ? (G.early ? 'まだしろいよ！もうちょっと…' : 'ジュワ〜…きつねいろになるまで まってね') : n === 1 ? 'きつねいろ！ いまだ！' : 'あわわ、こげちゃう！'); if (G.t > M().fryT + M().zone + 3) pull(true); }
   if (mode !== 'title' && (saveT += dt) > 5) { saveT = 0; save(); }
@@ -619,6 +626,97 @@ function drawHoi() {
   hoiBtns().forEach(b => { c.fillStyle = '#1F3A68'; rr(b.x - b.s / 2, b.y - b.s / 2 + 5, b.s, b.s, b.s * .26); c.fill(); c.fillStyle = '#E8A53E'; c.strokeStyle = '#1F3A68'; c.lineWidth = 3; rr(b.x - b.s / 2, b.y - b.s / 2, b.s, b.s, b.s * .26); c.fill(); c.stroke(); arrow(b.x, b.y, b.s * .62, b.v, '#142849'); });
 }
 
+// ---------- plaza: everyone raised so far plays here ----------
+function pz() { const e = Math.min(W * .4, H * .25, 210), hz = H * .4; return { e, hz, y0: hz + e * .2, y1: Math.max(hz + e * .5, H - 100), slide: { x: W * .23, y: hz + e * .3 }, swing: { x: W * .77, y: hz + e * .3 }, u: Math.min(W * .32, H * .2, 170) * clamp(1.12 - G.kids.length * .022, .5, 1) }; }
+const kidU = (k, z) => z.u * (.72 + .4 * clamp((k.y - z.y0) / (z.y1 - z.y0), 0, 1));
+function startPlaza() {
+  G = { kids: [], ball: { x: W * .5, y: H * .7, z: 0, vx: 0, vy: 0, vz: 0, r: 0 }, slide: null, swing: null, held: null };
+  const all = S.friends.map(f => ({ name: f.name || FORMS[f.form].n, stage: 3, form: f.form, wear: f.wear })); all.push({ name: P.name, stage: P.stage, form: P.form, wear: P.wear, now: 1 });
+  G.kids = all.map((f, i) => ({ f, x: 0, y: 0, z: 0, st: 'idle', t: rand(.2, 3), face: 'happy', seed: i * .7 }));
+  const z = pz(); G.kids.forEach(k => { k.x = rand(.12, .88) * W; k.y = rand(z.y0 + z.e * .25, z.y1); });
+  setMode('plaza'); $('modeBtn').textContent = 'おうちにかえる'; layout(); top(S.friends.length ? 'みんなのひろば　' + S.friends.length + 'にんの おともだち' : 'そだった子が ここに あつまるよ！');
+}
+function leave(k) { if (G.slide === k) G.slide = null; if (G.swing === k) G.swing = null; if (k.pal) { const p = k.pal; k.pal = null; if (p.pal === k) { p.pal = null; p.st = 'idle'; p.t = rand(.5, 2); } } }
+function goTo(k, x, y, want) { k.st = 'walk'; k.tx = x; k.ty = y; k.want = want; k.t = 12; }
+function decideKid(k, z) {
+  const r = Math.random(); k.face = Math.random() < .5 ? 'happy' : 'normal';
+  if (r < .16 && !G.slide) { G.slide = k; goTo(k, z.slide.x - z.e * .42, z.slide.y + 2, 'slide'); }
+  else if (r < .3 && !G.swing) { G.swing = k; goTo(k, z.swing.x, z.swing.y + 4, 'swing'); }
+  else if (r < .55 && G.kids.filter(o => o.want === 'ball' && o.st === 'walk').length < 3) goTo(k, G.ball.x, G.ball.y, 'ball');
+  else if (r < .7) { const o = G.kids.find(o => o !== k && o.st === 'idle' && !o.pal && G.held !== o); if (o) { k.pal = o; o.pal = k; const s = o.x > W / 2 ? -1 : 1; o.t = 14; goTo(k, clamp(o.x + s * kidU(o, z) * 1.15, W * .1, W * .9), o.y, 'chat'); } else k.t = 1; }
+  else if (r < .78) { k.st = 'nap'; k.t = rand(4, 8); }
+  else goTo(k, rand(.1, .9) * W, rand(z.y0 + z.e * .2, z.y1), null);
+}
+function updPlaza(dt) {
+  const z = pz(), b = G.ball;
+  b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vz -= 700 * dt; b.r += b.vx * dt * .04; if (b.z <= 0) { b.z = 0; b.vz = b.vz < -70 ? -b.vz * .55 : 0; const k = Math.pow(.25, dt); b.vx *= k; b.vy *= k; }
+  if (b.x < 24 || b.x > W - 24) { b.x = clamp(b.x, 24, W - 24); b.vx *= -.8; } if (b.y < z.y0 + z.e * .2 || b.y > z.y1) { b.y = clamp(b.y, z.y0 + z.e * .2, z.y1); b.vy *= -.8; }
+  spread(dt, z);
+  G.kids.forEach(k => {
+    k.look = 0; k.lab = Math.max(0, (k.lab || 0) - dt); if (G.held === k) return; const u = kidU(k, z);
+    if (k.st === 'drop') { k.vz = (k.vz || 0) - 900 * dt; k.z += k.vz * dt; if (k.z <= 0) { k.z = 0; k.vz = 0; k.sq = .16; k.st = 'idle'; k.t = 1; sfx.tap(); } return; }
+    k.sq = (k.sq || 0) * Math.pow(.003, dt); k.t -= dt;
+    if (k.st === 'idle') { k.z = Math.max(0, k.z - 200 * dt); k.x = clamp(k.x, W * .06, W * .94); k.y = clamp(k.y, z.y0, z.y1); if (k.t <= 0) { if (k.pal) leave(k); decideKid(k, z); } }
+    else if (k.st === 'walk') {
+      if (k.want === 'ball') { k.tx = b.x; k.ty = b.y; } const dx = k.tx - k.x, dy = k.ty - k.y, d = Math.hypot(dx, dy), v = u * (k.want === 'ball' || k.run ? 1.35 : .8) * dt; k.look = clamp(dx / 20, -1, 1); k.z = Math.abs(Math.sin(now * 8 + k.seed)) * u * .07;
+      if (k.want === 'ball' && d < u * .4 && b.z < u * .5) { const a = Math.atan2(rand(z.y0, z.y1) - b.y, rand(.1, .9) * W - b.x); b.vx = Math.cos(a) * W * .5; b.vy = Math.sin(a) * W * .3; b.vz = rand(180, 330); k.st = 'idle'; k.want = null; k.t = rand(.6, 1.6); k.face = 'happy'; k.sq = .12; return; }
+      if (d <= Math.max(v, 3)) {
+        k.x = k.tx; k.y = k.ty; k.z = 0; k.run = false; const w = k.want; k.want = null;
+        if (w === 'slide') { k.st = 'slide'; k.t = 0; } else if (w === 'swing') { k.st = 'swing'; k.t = rand(5, 8); k.face = 'happy'; }
+        else if (w === 'chat' && k.pal) { const p = k.pal; k.st = p.st = 'chat'; k.t = p.t = rand(2.5, 4); k.face = p.face = 'happy'; }
+        else { leave(k); k.st = 'idle'; k.t = rand(.8, 3); }
+      } else if (k.t <= 0) { leave(k); k.want = null; k.run = false; k.st = 'idle'; k.t = .5; } else { k.x += dx / d * v; k.y += dy / d * v; }
+    }
+    else if (k.st === 'slide') { k.t += dt * 2; if (k.t > 2.6) { leave(k); k.x = z.slide.x + z.e * .56; k.y = z.slide.y + 6; k.st = 'idle'; k.t = 1; k.sq = .15; k.face = 'happy'; } }
+    else if (k.st === 'swing') { if (k.t <= 0) { leave(k); k.x = z.swing.x; k.y = z.swing.y + z.e * .2; k.st = 'idle'; k.t = 1; } }
+    else if (k.st === 'chat') { k.look = k.pal ? Math.sign(k.pal.x - k.x) : 0; k.z = Math.max(0, Math.sin(now * 6 + k.seed * 4)) * u * .06; if (Math.random() < dt * .5) parts.push({ x: k.x, y: k.y - u * .6, vx: 0, vy: -50, e: pick(['💗', '🎵', '✨']), l: 1, s: 20 }); if (k.t <= 0) { const p = k.pal; k.pal = null; k.st = 'idle'; k.t = rand(.5, 2); if (p) { p.pal = null; p.st = 'idle'; p.t = rand(.5, 2); } } }
+    else if (k.st === 'nap') { if (Math.random() < dt * .7) parts.push({ x: k.x + u * .3, y: k.y - u * .5, vx: 8, vy: -26, t: 'Z', col: '#fff', l: 1.4 }); if (k.t <= 0) { k.st = 'idle'; k.t = 1; } }
+  });
+}
+function spread(dt, z) { // resting kids shuffle apart so nobody is hidden behind another
+  const r = G.kids.filter(k => (k.st === 'idle' || k.st === 'nap') && k !== G.held);
+  r.forEach((k, i) => { for (let j = i + 1; j < r.length; j++) { const o = r[j], u = kidU(k, z), dx = o.x - k.x, dy = o.y - k.y; if (Math.abs(dx) < u * .95 && Math.abs(dy) < u * .5) { const s = u * .35 * dt, sx = (dx || .1) > 0 ? s : -s, sy = dy >= 0 ? s : -s; k.x = clamp(k.x - sx, W * .08, W * .92); o.x = clamp(o.x + sx, W * .08, W * .92); k.y = clamp(k.y - sy, z.y0, z.y1); o.y = clamp(o.y + sy, z.y0, z.y1); } } });
+}
+// where a kid is actually drawn (playground equipment moves it)
+function kidPos(k, z) {
+  const u = Math.min(kidU(k, z), z.e * .5), e = z.e;
+  if (G.held !== k && k.st === 'slide') { const s = z.slide; if (k.t < 1.4) { const q = k.t / 1.4; return { x: s.x - e * .42 + e * .1 * q, y: s.y - e * .72 * q, u, rot: 0 }; } const q = clamp((k.t - 1.4) / 1.2, 0, 1), w = q * q; return { x: s.x - e * .3 + e * .84 * w, y: s.y - e * .7 + e * .66 * w, u, rot: .35 }; }
+  if (G.held !== k && k.st === 'swing') { const a = Math.sin(now * 2.6) * .6; return { x: z.swing.x + Math.sin(a) * e * .66, y: z.swing.y - e * .92 + Math.cos(a) * e * .7, u, rot: -a * .7 }; }
+  return { x: k.x, y: k.y, u: kidU(k, z), rot: 0 };
+}
+function drawPlaza() {
+  const z = pz(), { e, hz } = z, hr = new Date().getHours(), night = hr >= 18 || hr < 5, dusk = hr >= 16 && !night, line = (w, col, ...p) => { c.lineWidth = w; c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); };
+  c.fillStyle = night ? '#223066' : dusk ? '#FFC48A' : '#A9DFF5'; c.fillRect(0, 0, W, H);
+  if (night) { ell(W * .8, hz * .42, 26, 26, '#FFF0B0'); for (let i = 0; i < 16; i++) ell((i * 83 + 30) % W, hz * (.2 + (i * 37 % 60) / 100), 1.8, 1.8, '#fff'); } else [[.2, .5, 1], [.68, .4, 1.2]].forEach(([a, b, s]) => { const x = (W * a + now * 5) % (W + 160) - 60; ell(x, hz * b, 40 * s, 16 * s, '#fff'); ell(x + 14, hz * b - 11, 24 * s, 16 * s, '#fff'); });
+  ell(W * .25, hz + 10, W * .5, e * .3, night ? '#3C7050' : '#8FD07A'); ell(W * .85, hz + 10, W * .45, e * .22, night ? '#3C7050' : '#9BD886');
+  [.06, .5, .95].forEach((a, i) => { const x = W * a, s = e * .5; c.fillStyle = '#8A5A2C'; c.fillRect(x - s * .08, hz - s * .5, s * .16, s * .6); ell(x, hz - s * .75, s * .42, s * .42, night ? '#2F6A44' : ['#4FA655', '#5DB464', '#479C4E'][i]); });
+  c.fillStyle = night ? '#4A8A55' : '#7CC36A'; c.fillRect(0, hz, W, H - hz); for (let i = 0; i < 26; i++) { const x = (i * 97 + 20) % W, y = hz + 20 + (i * 61) % Math.max(40, H - hz - 30); if (i % 4) line(2, 'rgba(40,110,50,.35)', [x - 4, y - 6], [x, y], [x + 4, y - 7]); else { ell(x, y, 5, 4, ['#fff', '#FFD5E2', '#FFF1A8'][i % 3]); ell(x, y, 1.8, 1.8, '#F2A62E'); } }
+  const list = [];
+  const one = k => { const p = kidPos(k, z); drawChar({ stage: k.f.stage, form: k.f.form, wear: k.f.wear, x: p.x, y: p.y, u: p.u, rot: p.rot + (G.held === k ? Math.sin(now * 12) * .12 : 0), hop: k.z, sq: k.sq || 0, look: k.look, seed: k.seed, face: G.held === k ? 'happy' : k.st === 'nap' ? 'sleep' : k.st === 'slide' ? 'happy' : k.face, noShadow: k.st === 'slide' || k.st === 'swing' }); };
+  list.push([z.slide.y, () => { const { x, y } = z.slide; [0, 1].forEach(i => line(e * .035, '#1F3A68', [x - e * (.5 - i * .14), y], [x - e * (.4 - i * .12), y - e * .74])); for (let i = 1; i < 6; i++) line(e * .025, '#1F3A68', [x - e * (.48 - i * .016), y - e * .12 * i], [x - e * (.35 - i * .013), y - e * .12 * i]); line(e * .035, '#1F3A68', [x + e * .1, y], [x + e * .08, y - e * .36]); line(e * .15, '#A82C3C', [x - e * .36, y - e * .7], [x - e * .2, y - e * .66], [x + e * .4, y - e * .1], [x + e * .56, y - e * .06]); line(e * .1, '#F0596C', [x - e * .36, y - e * .7], [x - e * .2, y - e * .66], [x + e * .4, y - e * .1], [x + e * .56, y - e * .06]); if (G.slide && G.slide.st === 'slide') one(G.slide); }]);
+  list.push([z.swing.y, () => { const { x, y } = z.swing, on = G.swing && G.swing.st === 'swing', a = on ? Math.sin(now * 2.6) * .6 : Math.sin(now) * .06, h = y - e * .92, w = e * .13, sx = x + Math.sin(a) * e * .66, sy = h + Math.cos(a) * e * .7; line(e * .045, '#1F3A68', [x - e * .5, y], [x - e * .38, h], [x + e * .38, h], [x + e * .5, y]); line(e * .045, '#1F3A68', [x - e * .26, y], [x - e * .38, h]); line(e * .045, '#1F3A68', [x + e * .26, y], [x + e * .38, h]); [-1, 1].forEach(s => line(3, '#7A4210', [x + s * w, h], [sx + s * w, sy])); line(e * .05, '#E8A53E', [sx - w * 1.4, sy], [sx + w * 1.4, sy]); if (on) one(G.swing); }]);
+  G.kids.forEach(k => { if (k === G.held || k.st === 'slide' || k.st === 'swing') return; list.push([k.y, () => one(k)]); });
+  const b = G.ball, br = z.u * .15; list.push([b.y, () => { ell(b.x, b.y, br, br * .35, 'rgba(30,60,20,.25)'); emo('⚽', b.x, b.y - b.z - br, br * 2, b.r); }]);
+  list.sort((p, q) => p[0] - q[0]).forEach(l => l[1]()); if (G.held) one(G.held);
+  if (night) { c.fillStyle = 'rgba(15,20,70,.16)'; c.fillRect(0, 0, W, H); }
+  G.kids.forEach(k => { if (k.lab > 0 || G.held === k) { const p = kidPos(k, z); bubble(p.x, Math.max(80, p.y - k.z - p.u * .75 - 34), k.f.name + (k.f.now ? '（いまの子）' : ''), 15); } });
+}
+function plazaDown(x, y) {
+  const z = pz(), hit = G.kids.map(k => [k, kidPos(k, z)]).filter(([k, p]) => Math.abs(x - p.x) < Math.max(26, p.u * .55) && y < p.y - k.z + 14 && y > p.y - k.z - Math.max(44, p.u * .75)).sort((a, b) => b[1].y - a[1].y)[0];
+  if (hit) { down.kid = hit[0]; down.sx = x; down.sy = y; return; }
+  const b = G.ball; if (Math.hypot(x - b.x, y - (b.y - b.z - z.u * .15)) < 36) { b.vz = 420; b.vx = rand(-1, 1) * W * .5; b.vy = rand(-1, 1) * W * .25; sfx.tap(); return; }
+  if (y > z.y0) { const ty = clamp(y, z.y0 + z.e * .15, z.y1); burst(x, ty, '✨', 3); sfx.tap(); G.kids.filter(k => ['idle', 'walk', 'nap'].includes(k.st)).sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y)).slice(0, 4).forEach((k, i) => { leave(k); goTo(k, clamp(x + (i - 1.5) * z.u * .7, W * .08, W * .92), clamp(ty + (i % 2) * 24, z.y0, z.y1), null); k.run = true; k.face = 'happy'; }); }
+}
+function plazaMove(x, y) { const k = down.kid; if (!k) return; if (!G.held && Math.hypot(x - down.sx, y - down.sy) > 10) { leave(k); k.want = null; k.run = false; k.st = 'idle'; k.z = 0; G.held = k; sfx.love(); } if (G.held) { const z = pz(); k.x = clamp(x, W * .06, W * .94); k.y = clamp(y + z.u * .3, 60, H - 20); } }
+function plazaUp() {
+  const k = down && down.kid; if (!k) return; const z = pz();
+  if (G.held !== k) { k.lab = 2.2; k.face = 'happy'; if (k.st === 'nap') { k.st = 'idle'; k.t = 1.5; } k.sq = .12; sfx.love(); const p = kidPos(k, z); burst(p.x, p.y - p.u * .4, '💗', 3); return; }
+  G.held = null; const near = s => Math.abs(k.x - s.x) < z.e * .55 && k.y < s.y + z.e * .2 && k.y > s.y - z.e * 1.1;
+  if (near(z.slide) && !G.slide) { G.slide = k; k.st = 'slide'; k.t = 1.3; k.z = 0; sfx.coin(); }
+  else if (near(z.swing) && !G.swing) { G.swing = k; k.st = 'swing'; k.t = 8; k.z = 0; k.face = 'happy'; sfx.coin(); }
+  else { const gy = clamp(k.y + 20, z.y0 + z.e * .1, z.y1); k.z = Math.max(0, gy - k.y); k.y = gy; k.vz = 0; k.st = 'drop'; }
+}
+
 // ---------- draw ----------
 function draw() {
   c = main;
@@ -645,7 +743,7 @@ function draw() {
       if (up && k === G.ball) drawChar({ stage: 0, x, y: yy, u: s * .75, face: 'happy' });
       yy += z - up * s * .7; c.fillStyle = '#D83A4E'; c.strokeStyle = '#7E1A28'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - s * .44, yy); c.bezierCurveTo(x - s * .42, yy - s * .62, x + s * .42, yy - s * .62, x + s * .44, yy); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#FFFDF6'; c.fillRect(x - s * .18, yy - s * .54, s * .36, s * .09); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x - s * .43, yy - s * .1, s * .86, s * .05);
     });
-  } else if (mode === 'hoi') drawHoi();
+  } else if (mode === 'plaza') drawPlaza(); else if (mode === 'hoi') drawHoi();
   else if (mode === 'morph') { room(false); pet({ sq: G.hit * .22, hop: 0, face: 'happy', dirt: 0, rot: G.hit * .06 * (G.n % 2 ? 1 : -1) }); }
   else if (mode === 'fry') {
     c.fillStyle = '#F3E6CC'; c.fillRect(0, 0, W, H); const y = fy - u * .25, pw = Math.min(W * .47, u * 1), ph = pw * .5, m = M(), k = clamp(G.t / m.fryT, 0, 1), ov = clamp((G.t - m.fryT - m.zone) / 2, 0, 1);
@@ -671,15 +769,15 @@ cv.addEventListener('pointerdown', e => {
     const i = P.crumbs.findIndex(([a, b]) => Math.hypot(x - W * a, y - floorY() - unit() * b) < 30);
     if (i >= 0) { const [a, b] = P.crumbs.splice(i, 1)[0]; add(2, 5); gain(2); S.coins++; sfx.coin(); burst(W * a, floorY() + unit() * b, '✨', 4); floatT(W * a, floorY() - 10, 'おそうじ！ 🪙+1'); }
     else if (onPet(x, y)) stroke(x, y); else if (!anim.eat) { $('tray').hidden = true; const l = Math.max(0, W / 2 - unit() * .62); anim.tx = clamp(x - W / 2, -l, l); anim.wait = 4; }
-  } else if (mode === 'bath') scrub(x, y, 25); else if (mode === 'catch') G.x = x; else if (mode === 'morph') morphTap();
+  } else if (mode === 'bath') scrub(x, y, 25); else if (mode === 'catch') G.x = x; else if (mode === 'morph') morphTap(); else if (mode === 'plaza') plazaDown(x, y);
   else if (mode === 'hoi') { const b = hoiBtns().find(b => Math.abs(x - b.x) < b.s * .57 && Math.abs(y - b.y) < b.s * .57); if (b) hoiPick(b.v); }
   else if (mode === 'cups') { const i = [0, 1, 2].find(i => Math.abs(x - cupX(i)) < Math.min(W * .15, 85)); if (i != null && y > floorY() - 140) pickCup(i); }
 });
-cv.addEventListener('pointermove', e => { if (!down || e.pointerId !== down.id || !P || open()) return; const x = e.clientX, y = e.clientY, d = Math.hypot(x - down.x, y - down.y); down.x = x; down.y = y; if (mode === 'room' && d > 3 && onPet(x, y)) stroke(x, y); if (mode === 'bath') scrub(x, y, d); if (mode === 'catch') G.x = x; });
-['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => down = null)); cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointermove', e => { if (!down || e.pointerId !== down.id || !P || open()) return; const x = e.clientX, y = e.clientY, d = Math.hypot(x - down.x, y - down.y); down.x = x; down.y = y; if (mode === 'room' && d > 3 && onPet(x, y)) stroke(x, y); if (mode === 'bath') scrub(x, y, d); if (mode === 'catch') G.x = x; if (mode === 'plaza') plazaMove(x, y); });
+['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { if (mode === 'plaza') plazaUp(); down = null; })); cv.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA/.test(e.target.tagName) || !P || open()) return; const k = e.key;
-  if (mode === 'room' && k >= '1' && k <= '5' && !e.repeat) act(['food', 'play', 'bath', 'sleep', 'wear'][k - 1]);
+  if (mode === 'room' && k >= '1' && k <= '6' && !e.repeat) act(['food', 'play', 'bath', 'sleep', 'wear', 'plaza'][k - 1]);
   if (mode === 'catch') { if (k === 'ArrowLeft') G.key = -1; if (k === 'ArrowRight') G.key = 1; } if (mode === 'cups' && k >= '1' && k <= '3') pickCup(k - 1);
   if (mode === 'hoi' && !e.repeat) { const d = ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].indexOf(k); if (G.st === 'aim' && d >= 0) hoiPick(d); }
   if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (mode === 'morph' && !e.repeat) morphTap(); if (mode === 'fry' && !e.repeat) pull(); if (mode === 'room') stroke(W / 2 + anim.x, floorY() - unit() * .5); if (mode === 'bath') scrub(W / 2, floorY() - unit() * .3, 25); }
@@ -718,8 +816,8 @@ function fromCode(t) {
     const q = o.pet; if (!q || !Array.isArray(q.s) || q.s.length !== 4) return null; const stage = Math.floor(num(q.stage, 0, 3, 0)), foods = {}, zukan = {};
     FOODS.forEach(f => { const n = num((q.foods || {})[f.k], 0, 9999, 0); if (n) foods[f.k] = n; }); Object.keys(FORMS).forEach(k => { const n = num((o.zukan || {})[k], 0, 9999, 0); if (n) zukan[k] = n; });
     const pet = Object.assign(newPet(String(q.name || pick(NAMES)).slice(0, 8)), { stage, xp: num(q.xp, 0, 999, 0), form: stage === 3 ? fk(q.form) || 'potato' : null, s: q.s.map(v => num(v, 0, 100, 50)), foods, miss: num(q.miss, 0, 999, 0), wishes: num(q.wishes, 0, 9999, 0), wear: wk(q.wear), t: Math.min(Date.now(), num(q.t, 0, 9e15, Date.now())) });
-    return { zukan, coins: Math.floor(num(o.coins, 0, 99999, 0)), wears: WEARS.map(w => w.k).filter(k => Array.isArray(o.wears) && o.wears.includes(k)), sound: o.sound !== false, mode: MODES[o.mode] ? o.mode : 'easy', pet,
-      friends: (Array.isArray(o.friends) ? o.friends : []).filter(f => f && fk(f.form)).slice(-3).map(f => ({ name: String(f.name || '').slice(0, 8), form: f.form, wear: wk(f.wear) })) };
+    return migrate({ plaza: o.plaza ? 1 : 0, zukan, coins: Math.floor(num(o.coins, 0, 99999, 0)), wears: WEARS.map(w => w.k).filter(k => Array.isArray(o.wears) && o.wears.includes(k)), sound: o.sound !== false, mode: MODES[o.mode] ? o.mode : 'easy', pet,
+      friends: (Array.isArray(o.friends) ? o.friends : []).filter(f => f && fk(f.form)).slice(-100).map(f => ({ name: String(f.name || '').slice(0, 8), form: f.form, wear: wk(f.wear) })) });
   } catch (e) { return null; }
 }
 function codes(from) { codeFrom = from; $('codeOut').hidden = !S.pet; if (S.pet) { save(); $('codeT').value = toCode(); } $('codeI').value = ''; $('codeM').textContent = ''; panel('codeP'); }
@@ -749,7 +847,7 @@ if (S.pet) { $('contBtn').hidden = false; $('contBtn').textContent = `${S.pet.na
 try { localStorage.setItem(KEY + '-test', '1'); saveOK = localStorage.getItem(KEY + '-test') === '1'; localStorage.removeItem(KEY + '-test'); } catch (e) { saveOK = false; }
 if (!saveOK) $('titleS').textContent = NG;
 resize(); marks(); portrait($('heroC'), hero); requestAnimationFrame(frame);
-window.__sodate = { get P() { return P; }, get S() { return S; }, get G() { return G; }, get mode() { return mode; }, get wish() { return wish; }, set wish(v) { wish = v; }, cupAt, hoiBtns, step(s) { for (let i = 0; i < s * 30; i++) update(1 / 30); }, feed, FOODS, evo, decide };
+window.__sodate = { get P() { return P; }, get S() { return S; }, get G() { return G; }, get mode() { return mode; }, get wish() { return wish; }, set wish(v) { wish = v; }, cupAt, hoiBtns, pz, kidPos, step(s) { for (let i = 0; i < s * 30; i++) update(1 / 30); }, feed, FOODS, evo, decide };
 })();
 </script>
 
