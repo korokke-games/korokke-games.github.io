@@ -50,6 +50,20 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .how .miss { color: var(--leaf); }
 kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; border: 2px solid var(--ai); border-bottom-width: 3px; border-radius: 6px; padding: 0 5px; background: #fff; }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.modes .btn.mode { opacity: 0.55; box-shadow: 0 2px 0 var(--ai); transform: translateY(3px); }
+.modes .btn.mode[aria-pressed="true"] { opacity: 1; box-shadow: 0 5px 0 var(--ai); transform: none; }
+.label { font-size: 0.8rem; font-weight: 800; color: var(--koromo-dark); letter-spacing: 0.08em; align-self: flex-start; margin-bottom: -4px; }
+.courses { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; width: 100%; }
+.course {
+  position: relative; aspect-ratio: 1; border: 3px solid var(--ai); border-radius: 12px; cursor: pointer;
+  font-family: var(--font-display); font-size: 1.25rem; color: var(--ai-deep); box-shadow: 0 4px 0 var(--ai);
+  display: flex; align-items: center; justify-content: center; padding: 0; transition: transform .08s, box-shadow .08s;
+}
+.course:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ai); }
+.course:focus-visible { outline: 3px solid var(--beni); outline-offset: 2px; }
+.course:disabled { background: #E4DED0 !important; color: #A89F8C; border-color: #A89F8C; box-shadow: 0 4px 0 #A89F8C; cursor: default; }
+.course .star { position: absolute; top: -9px; right: -7px; font-size: 0.85rem; color: #E2A100; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
+.coursename { font-size: 0.85rem; font-weight: 800; color: var(--ai); min-height: 1.2em; margin-top: -4px; }
 .btn {
   font-family: var(--font-display); font-size: 1.25rem; color: var(--ai-deep); background: var(--koromo);
   border: 3px solid var(--ai); border-radius: 999px; padding: 10px 26px; box-shadow: 0 5px 0 var(--ai); cursor: pointer;
@@ -94,13 +108,17 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
     <h1><small>たからばこを あけろ！</small>コロッケめいろ</h1>
     <div class="how">
       <div>めいろの中の<b>たからばこ</b>をあけよう。<br>あたりは<b class="hit">コロッケ</b>、ハズレは<b class="miss">キャベツ</b>！</div>
-      <div>コロッケを<b>ぜんぶ</b>見つけたらステージクリア。ぜんぶで<b>5ステージ</b>、4から先は<b>まっくら</b>だよ。</div>
+      <div>コロッケを<b>ぜんぶ</b>見つけたらステージクリア。コースは<b>ぜんぶで10</b>。クリアすると次のコースがあそべるよ。<b>まっくら</b>なコースもあるよ。</div>
       <div>うごかす：PC <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> か <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>、まがりかどまで自動ですすむよ。スマホは<b>コロッケを指でおさえて</b>、そのまま<b>道をなぞって</b>うごかそう。</div>
     </div>
+    <div class="label">1. モード</div>
     <div class="modes">
-      <button class="btn mode easy" id="easyBtn" type="button">かんたん<span>時間せいげん なし</span></button>
-      <button class="btn mode" id="normalBtn" type="button">ふつう<span>時間せいげん あり</span></button>
+      <button class="btn mode easy" id="easyBtn" type="button" aria-pressed="true">かんたん<span>時間せいげん なし</span></button>
+      <button class="btn mode" id="normalBtn" type="button" aria-pressed="false">ふつう<span>時間せいげん あり</span></button>
     </div>
+    <div class="label">2. コースをえらんでスタート</div>
+    <div class="courses" id="courses"></div>
+    <div class="coursename" id="courseName"></div>
     <div class="bestline" id="bestLine"></div>
   </div>
 
@@ -169,12 +187,31 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
 
   // ---------- stages ----------
   // n = cells on the short side of the screen; need = croquettes to find; chests = total chests
+  // theme: bg, floor tiles, hedge [shadow-outline, main, highlight, dots]
+  const TH = {
+    garden:  { bg: '#DDEFD3', floor: ['#FBF3DF', '#F5E8C8'], hedge: ['#2F6A22', '#5DAE48', '#8FD06F', '#B7E59A'] },
+    field:   { bg: '#E9F3C9', floor: ['#F3EBD3', '#E8DCB8'], hedge: ['#3B6B1C', '#7CC45E', '#B4E394', '#E9F8DD'] },
+    carrot:  { bg: '#FBE3C6', floor: ['#FFF6E6', '#F9E7C9'], hedge: ['#8A3D0A', '#F08A2B', '#FFB866', '#FFE0B3'] },
+    sauce:   { bg: '#EAD8C8', floor: ['#FBF1E6', '#F0DECB'], hedge: ['#3E1F0B', '#7A4210', '#A8682E', '#D9A36A'] },
+    panko:   { bg: '#F6E7B8', floor: ['#FFF8DC', '#F7EBC0'], hedge: ['#8A6514', '#D9AE45', '#F2D27E', '#FFF0B8'] },
+    snow:    { bg: '#DDEBF5', floor: ['#FFFFFF', '#EEF5FB'], hedge: ['#3A5A80', '#A7C8E8', '#E3F0FC', '#FFFFFF'] },
+    castle:  { bg: '#F3E3EA', floor: ['#FFF7FA', '#F7E6EE'], hedge: ['#7A1F33', '#D83A4E', '#F27D8C', '#FFD45C'] },
+    night:   { bg: '#2B3A55', floor: ['#FBF3DF', '#F5E8C8'], hedge: ['#2F6A22', '#5DAE48', '#8FD06F', '#B7E59A'] },
+    cave:    { bg: '#2A2438', floor: ['#EFE4D2', '#E2D4BE'], hedge: ['#3B2E22', '#8C6A4A', '#B89272', '#D8BC9C'] },
+    pan:     { bg: '#1E2533', floor: ['#E9EDF2', '#D9DFE7'], hedge: ['#1F2633', '#4A5568', '#7B889C', '#B8C2D1'] }
+  };
+  // n = cells on the short side; need = croquettes to find; chests = total chests; light = lantern radius when dark
   const STAGES = [
-    { n: 5,  need: 1, chests: 3, dark: false },
-    { n: 7,  need: 2, chests: 4, dark: false },
-    { n: 9,  need: 2, chests: 5, dark: false },
-    { n: 9,  need: 2, chests: 5, dark: true },
-    { n: 11, need: 3, chests: 7, dark: true }
+    { name: 'はじめのにわ',       th: 'garden', n: 5,  need: 1, chests: 3 },
+    { name: 'キャベツばたけ',     th: 'field',  n: 7,  need: 2, chests: 4 },
+    { name: 'にんじんロード',     th: 'carrot', n: 8,  need: 2, chests: 5 },
+    { name: 'よるのにわ',         th: 'night',  n: 8,  need: 2, chests: 5, dark: true, light: 3.6 },
+    { name: 'ソースのもり',       th: 'sauce',  n: 10, need: 3, chests: 6 },
+    { name: 'パンこのさばく',     th: 'panko',  n: 11, need: 3, chests: 7 },
+    { name: 'まっくらどうくつ',   th: 'cave',   n: 10, need: 3, chests: 6, dark: true, light: 3.0 },
+    { name: 'ゆきのキャベツやま', th: 'snow',   n: 12, need: 3, chests: 8 },
+    { name: 'よるのフライパン',   th: 'pan',    n: 12, need: 4, chests: 8, dark: true, light: 2.7 },
+    { name: 'コロッケじょう',     th: 'castle', n: 13, need: 5, chests: 10 }
   ];
   const PENALTY = 5; // seconds lost to a cabbage in ふつう
   const SPEED = 6.5; // cells per second
@@ -309,7 +346,7 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
     stageTime = Math.round(25 + cols * rows * 0.45 + (st.dark ? 15 : 0));
     timeLeft = stageTime; lastTick = -1;
     heldDir = null; nextDir = null; steps = []; grab = null; hintT = 0; camReset = true; popup = null; particles = []; floats = [];
-    banner = { t: 0, title: `ステージ ${stageIdx + 1}`, sub: `コロッケを ${st.need}こ さがせ！` + (st.dark ? '\nまっくらだよ…' : '') };
+    banner = { t: 0, title: `コース${stageIdx + 1}「${st.name}」`, sub: `コロッケを ${st.need}こ さがせ！` + (st.dark ? '\nまっくらだよ…' : '') };
     layoutMaze();
   }
 
@@ -332,7 +369,7 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
     g.scale(dpr, dpr); g.translate(pad, pad);
     // floor tiles
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      g.fillStyle = (x + y) % 2 ? '#FBF3DF' : '#F5E8C8';
+      g.fillStyle = TH[STAGES[stageIdx].th].floor[(x + y) % 2];
       g.fillRect(x * cell, y * cell, cell, cell);
     }
     // walls as a set of segments
@@ -353,11 +390,12 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
       g.stroke();
     };
     stroke('rgba(20,40,73,0.18)', lw, lw * 0.35); // shadow
-    stroke('#2F6A22', lw + 3, 0);                 // outline
-    stroke('#5DAE48', lw, 0);                     // hedge
-    stroke('#8FD06F', lw * 0.38, -lw * 0.12);      // highlight
-    // little leaf dots on hedges
-    g.fillStyle = '#B7E59A';
+    const hc = TH[STAGES[stageIdx].th].hedge;
+    stroke(hc[0], lw + 3, 0);                 // outline
+    stroke(hc[1], lw, 0);                     // hedge
+    stroke(hc[2], lw * 0.38, -lw * 0.12);     // highlight
+    // little dots on hedges
+    g.fillStyle = hc[3];
     for (const s of segs) {
       const mx = (s[0] + s[2]) / 2, my = (s[1] + s[3]) / 2;
       g.beginPath(); g.arc(mx - lw * 0.1, my - lw * 0.15, lw * 0.12, 0, TAU); g.fill();
@@ -365,8 +403,9 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
   }
 
   // ---------- flow ----------
-  function startGame(m) {
-    mode = m; stageIdx = 0;
+  let startIdx = 0;
+  function startGame(m, from) {
+    mode = m; stageIdx = startIdx = from || 0;
     totalScore = 0; totalTime = 0; totalCabbage = 0; totalKorokke = 0;
     hideAll(); state = 'play'; $('homeBtn').hidden = false;
     audio(); sfx.start();
@@ -383,13 +422,15 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
     let stageScore = 0;
     if (mode === 'normal') { stageScore = found * 100 + Math.ceil(timeLeft) * 10; totalScore += stageScore; }
     sfx.clear();
+    if (store.get('korokke-meiro-cleared', 0) < stageIdx + 1) store.set('korokke-meiro-cleared', stageIdx + 1);
     for (let i = 0; i < 40; i++) burst(player.cx + 0.5, player.cy + 0.5, ['#E8A53E', '#D83A4E', '#5DAE48', '#FFD45C'][i % 4], 1);
     setTimeout(() => {
       if (state !== 'clear') return;
       if (stageIdx === STAGES.length - 1) { gameOver(true); return; }
-      $('clearTitle').textContent = `ステージ${stageIdx + 1} クリア！`;
+      $('clearTitle').textContent = `コース${stageIdx + 1} クリア！`;
       let html = statHTML('かかった時間', fmtTime(elapsed)) + statHTML('キャベツ', stageCabbage + 'こ');
       if (mode === 'normal') html += statHTML('のこり時間ボーナス', Math.ceil(timeLeft) * 10 + '点') + statHTML('いまの点数', totalScore + '点');
+      html += statHTML('つぎのコース', `${stageIdx + 2}「${STAGES[stageIdx + 1].name}」`, true);
       $('clearStats').innerHTML = html;
       $('clearPanel').hidden = false;
       $('nextBtn').focus({ preventScroll: true });
@@ -405,9 +446,12 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
     state = 'over'; $('homeBtn').hidden = true;
     if (!cleared) { totalTime += elapsed; totalKorokke += found; totalCabbage += stageCabbage; sfx.over(); }
     $('overTitle').textContent = cleared ? 'ぜんぶクリア！' : '時間ぎれ…';
-    $('overCause').textContent = cleared ? 'コロッケ、ぜんぶ見つけたね！' : `ステージ${stageIdx + 1}で時間がなくなっちゃった`;
+    $('overCause').textContent = cleared ? (startIdx === 0 ? '10コース、コロッケぜんぶ見つけたね！' : 'コロッケじょうまでクリア！') : `コース${stageIdx + 1}で時間がなくなっちゃった`;
     let html = '', isBest = false;
-    if (mode === 'normal') {
+    if (startIdx > 0) {
+      // ran from a later course: no overall best (bests are for コース1から全部)
+      html += mode === 'normal' ? statHTML('点数', totalScore + '点') + statHTML('ぜんぶの時間', fmtTime(totalTime)) : statHTML('ぜんぶの時間', fmtTime(totalTime), true);
+    } else if (mode === 'normal') {
       const best = store.get('korokke-meiro-best-normal', 0);
       if (totalScore > best) { store.set('korokke-meiro-best-normal', totalScore); isBest = totalScore > 0; }
       html += statHTML('点数', totalScore + '点') + statHTML('ベスト', Math.max(best, totalScore) + '点');
@@ -423,6 +467,32 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
     $('overPanel').hidden = false;
     $('retryBtn').focus({ preventScroll: true });
   }
+  let selMode = 'easy';
+  function setMode(m) {
+    selMode = m;
+    $('easyBtn').setAttribute('aria-pressed', String(m === 'easy'));
+    $('normalBtn').setAttribute('aria-pressed', String(m === 'normal'));
+  }
+  function renderCourses() {
+    const cleared = store.get('korokke-meiro-cleared', 0);
+    const box = $('courses'); box.innerHTML = '';
+    STAGES.forEach((st, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'course';
+      b.style.background = TH[st.th].hedge[1];
+      if (st.th === 'pan' || st.th === 'sauce' || st.th === 'cave') b.style.color = '#FFFDF6';
+      b.textContent = i + 1;
+      if (i < cleared) { const sp = document.createElement('span'); sp.className = 'star'; sp.textContent = '★'; b.appendChild(sp); }
+      const open = i <= cleared;
+      b.disabled = !open;
+      b.setAttribute('aria-label', open ? `コース${i + 1} ${st.name}` : `コース${i + 1}（まだ あそべない）`);
+      const show = () => { $('courseName').textContent = open ? `コース${i + 1}「${st.name}」${st.dark ? '（まっくら）' : ''}` : 'まえのコースをクリアしてね'; };
+      b.addEventListener('pointerenter', show); b.addEventListener('focus', show);
+      b.addEventListener('click', () => { if (open) startGame(selMode, i); });
+      box.appendChild(b);
+    });
+    $('courseName').textContent = `コース${Math.min(cleared, STAGES.length - 1) + 1}「${STAGES[Math.min(cleared, STAGES.length - 1)].name}」があそべるよ`;
+  }
   function toTitle() {
     hideAll(); state = 'title'; $('homeBtn').hidden = true; maze = null;
     renderBest(); $('titlePanel').hidden = false;
@@ -430,9 +500,10 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
   function renderBest() {
     const bn = store.get('korokke-meiro-best-normal', 0), be = store.get('korokke-meiro-best-easy', 0);
     const parts = [];
-    if (be) parts.push(`かんたんベスト ${fmtTime(be)}`);
+    if (be) parts.push(`かんたん全コース ${fmtTime(be)}`);
     if (bn) parts.push(`ふつうベスト ${bn}点`);
     $('bestLine').textContent = parts.join('　'); $('bestLine').hidden = !parts.length;
+    renderCourses();
   }
 
   // ---------- movement ----------
@@ -686,7 +757,7 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
     if (!maze) { drawTitleBg(now); return; }
-    ctx.fillStyle = STAGES[stageIdx].dark ? '#2B3A55' : '#DDEFD3'; ctx.fillRect(0, 0, cw, ch);
+    ctx.fillStyle = TH[STAGES[stageIdx].th].bg; ctx.fillRect(0, 0, cw, ch);
 
     const pp = playerPos();
     const areaW = cw - 20, areaH = ch - HUD_H - BOT_H - 20;
@@ -753,7 +824,7 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
     ctx.globalAlpha = 1;
     ctx.restore();
 
-    if (STAGES[stageIdx].dark) drawDark(px, py, cell * 3.3);
+    if (STAGES[stageIdx].dark) drawDark(px, py, cell * (STAGES[stageIdx].light || 3.3));
 
     // popup reveal (drawn above darkness)
     if (popup) {
@@ -833,7 +904,7 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
     ctx.fillStyle = '#1F3A68'; ctx.fillRect(0, HUD_H - 3, cw, 3);
     const L = 14;
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ctx.fillStyle = '#7A4210'; ctx.font = `800 12px ${FB}`; ctx.fillText('ステージ', L, 20);
+    ctx.fillStyle = '#7A4210'; ctx.font = `800 12px ${FB}`; ctx.fillText('コース', L, 20);
     ctx.fillStyle = '#1F3A68'; ctx.font = `24px ${FD}`; ctx.fillText(`${stageIdx + 1}/${STAGES.length}`, L, 44);
     // croquette slots
     const n = st.need, slot = 34, gap = 6, total = n * slot + (n - 1) * gap;
@@ -880,7 +951,7 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
       if (document.activeElement && document.activeElement.tagName === 'BUTTON') return; // let the button handle it
       e.preventDefault();
       if (state === 'clear') nextStage();
-      else if (state === 'over') startGame(mode);
+      else if (state === 'over') startGame(mode, startIdx);
     }
   });
   window.addEventListener('keyup', e => { const d = KEYMAP[e.code]; if (d && heldDir === d) heldDir = null; });
@@ -938,10 +1009,10 @@ kbd { font-family: var(--font-body); font-weight: 800; font-size: 0.76rem; borde
   cv.addEventListener('pointerup', release);
   cv.addEventListener('pointercancel', release);
 
-  $('easyBtn').addEventListener('click', () => startGame('easy'));
-  $('normalBtn').addEventListener('click', () => startGame('normal'));
+  $('easyBtn').addEventListener('click', () => setMode('easy'));
+  $('normalBtn').addEventListener('click', () => setMode('normal'));
   $('nextBtn').addEventListener('click', nextStage);
-  $('retryBtn').addEventListener('click', () => startGame(mode));
+  $('retryBtn').addEventListener('click', () => startGame(mode, startIdx));
   $('backBtn').addEventListener('click', toTitle);
   $('homeBtn').addEventListener('click', () => { $('homeBtn').blur(); toTitle(); });
   const soundBtn = $('soundBtn');
