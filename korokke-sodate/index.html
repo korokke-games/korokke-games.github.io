@@ -197,9 +197,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Mat
 
 // ---------- data ----------
 const MODES = {
-  easy:   { hint: 1, hintT: .9, decay: .55, xp: 1.4, miss: 4, swaps: 2, swapT: .75, fall: .75, fryT: 6,  zone: 3.6 },
-  normal: { hint: .8, hintT: .5, decay: 1,   xp: 1,   miss: 2, swaps: 4, swapT: .5,  fall: 1,   fryT: 5,  zone: 2 },
-  hard:   { hint: .6, hintT: .25, decay: 1.7, xp: .9,  miss: 1, swaps: 7, swapT: .32, fall: 1.4, fryT: 3.6, zone: 1 },
+  easy:   { decay: .55, xp: 1.4, miss: 4, swaps: 2, swapT: .75, fall: .75, fryT: 6,  zone: 3.6 },
+  normal: { decay: 1,   xp: 1,   miss: 2, swaps: 4, swapT: .5,  fall: 1,   fryT: 5,  zone: 2 },
+  hard:   { decay: 1.7, xp: .9,  miss: 1, swaps: 7, swapT: .32, fall: 1.4, fryT: 3.6, zone: 1 },
 };
 const STAGES = [{ n: 'じゃがいも赤ちゃん', need: 45 }, { n: 'ほくほくのたね', need: 70 }, { n: 'ころものこども', need: 90 }, { n: '', need: 1 }];
 const FOODS = [
@@ -591,8 +591,8 @@ const DIR = [[0, -1], [-1, 0], [0, 1], [1, 0]], FING = ['👆', '👈', '👇', 
 function startHoi() { if (busy()) return; G = { r: 0, win: 0 }; setMode('hoi'); $('modebar').hidden = true; hoiRound(); }
 function hoiRound() { G.atk = G.r % 2 === 0; G.st = 'res'; G.t = 1.4; G.my = G.dir = -1; } // turns alternate: point, dodge, point
 function hoiBtns() {
-  const s = Math.min(H * .14, W * .2, 88), g = s * .16, y = H - s - Math.max(18, H * .035);
-  if (G.st === 'aim') return [{ v: 0, x: W / 2, y: y - s - g }, { v: 1, x: W / 2 - s - g, y }, { v: 2, x: W / 2, y }, { v: 3, x: W / 2 + s + g, y }].map(b => Object.assign(b, { s }));
+  const g = 12;
+  if (G.st === 'aim') { const q = Math.min(W * .34, H * .19, 140); return [1, 3].map(v => ({ v, x: W / 2 + (v - 2) * (q / 2 + g), y: H - q / 2 - Math.max(18, H * .07), s: q })); } // left or right only
   return [];
 }
 function hoiPick(v) {
@@ -603,8 +603,8 @@ function hoiPick(v) {
 }
 function updHoi(dt) {
   const n = `${G.r + 1}/3　`;
-  if (G.st === 'res') { top(n + (G.atk ? 'きみが ゆびを さす ばん！' : 'ちがうほうへ よける ばん！')); if ((G.t -= dt) <= 0) { { G.st = 'aim'; G.t = 0; G.dir = Math.floor(Math.random() * 4); G.peek = Math.random() < M().hint ? G.dir : (G.dir + 1 + Math.floor(Math.random() * 3)) % 4; } } }
-  else if (G.st === 'aim') { G.t += dt; top(n + 'こっちむいて…　' + (G.atk ? 'めを みて さそう！' : 'めを みて よけて！')); }
+  if (G.st === 'res') { top(n + (G.atk ? 'きみが ゆびを さす ばん！' : 'ちがうほうへ よける ばん！')); if ((G.t -= dt) <= 0) { { G.st = 'aim'; G.t = 0; G.dir = Math.random() < .5 ? 1 : 3; } } }
+  else if (G.st === 'aim') { G.t += dt; top(n + 'こっちむいて…　' + (G.atk ? 'どっちを さす？' : 'どっちを むく？')); }
   else if (G.st === 'hoi') { top(n + 'ホイ！　' + (G.ok ? (G.atk ? 'あたり！ やったー！' : 'よけた！ すごい！') : G.atk ? 'はずれちゃった' : 'つられちゃった〜')); if ((G.t -= dt) <= 0) { G.r++; if (G.r >= 3) endPlay(2 + G.win * 4, `3かいのうち ${G.win}かい せいこう！`); else hoiRound(); } }
 }
 function arrow(x, y, s, d, col) { c.save(); c.translate(x, y); c.rotate([-Math.PI / 2, Math.PI, Math.PI / 2, 0][d]); c.fillStyle = col; c.beginPath(); c.moveTo(s * .5, 0); c.lineTo(0, -s * .46); c.lineTo(0, -s * .17); c.lineTo(-s * .46, -s * .17); c.lineTo(-s * .46, s * .17); c.lineTo(0, s * .17); c.lineTo(0, s * .46); c.closePath(); c.fill(); c.restore(); }
@@ -616,9 +616,8 @@ function kid(x, y, r, d, sad) {
 function drawHoi() {
   c.fillStyle = '#FFE3B8'; c.fillRect(0, 0, W, H); c.save(); c.translate(W / 2, H * .34); c.fillStyle = 'rgba(232,165,62,.22)'; for (let i = 0; i < 14; i++) { c.rotate(TAU / 14); c.beginPath(); c.moveTo(0, 0); c.lineTo(-W * .1 - 40, -W - H); c.lineTo(W * .1 + 40, -W - H); c.fill(); } c.restore();
   const u = Math.min(W * .6, H * .4, 330), y = H * .5, cx = W / 2, mid = H * .585, r = Math.min(H * .06, 46), mx = H < 520 ? cx - Math.min(W * .3, 190) : cx, hoi = G.st === 'hoi';
-  let turn = [0, 0], look = 0, lookY = 0;
-  if (hoi && G.atk) turn = DIR[G.dir]; else if (G.st === 'aim' && (G.t + .35) % 1.7 > 1.7 - M().hintT) { [look, lookY] = DIR[G.peek]; look *= 1.5; lookY *= 1.3; }
-  pet({ x: cx, y, u, hop: G.st === 'aim' ? Math.abs(Math.sin(now * 5)) * 6 : 0, dirt: 0, turn, look, lookY, face: hoi ? (G.ok ? (G.atk ? 'eat' : 'sad') : 'happy') : 'normal' });
+  const turn = hoi && G.atk ? DIR[G.dir] : [0, 0];
+  pet({ x: cx, y, u, hop: G.st === 'aim' ? Math.abs(Math.sin(now * 5)) * 6 : 0, dirt: 0, turn, look: 0, face: hoi ? (G.ok ? (G.atk ? 'eat' : 'sad') : 'happy') : 'normal' });
   {
     if (G.atk) { if (hoi) emo(FING[G.my], mx + DIR[G.my][0] * r, mid + DIR[G.my][1] * r * .3, r * 2.2); else emo('☝️', mx + Math.sin(now * 6) * 8, mid, r * 1.9); }
     else { kid(mx, mid + r * .3, r, hoi ? G.my : -1, hoi && !G.ok); const px = cx + u * .52, py = y - u * .16; if (hoi) emo(FING[G.dir], px + DIR[G.dir][0] * 8, py + DIR[G.dir][1] * 14, u * .3); else emo('☝️', px + Math.sin(now * 6) * 6, py, u * .24); }
@@ -779,7 +778,7 @@ addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA/.test(e.target.tagName) || !P || open()) return; const k = e.key;
   if (mode === 'room' && k >= '1' && k <= '6' && !e.repeat) act(['food', 'play', 'bath', 'sleep', 'wear', 'plaza'][k - 1]);
   if (mode === 'catch') { if (k === 'ArrowLeft') G.key = -1; if (k === 'ArrowRight') G.key = 1; } if (mode === 'cups' && k >= '1' && k <= '3') pickCup(k - 1);
-  if (mode === 'hoi' && !e.repeat) { const d = ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].indexOf(k); if (G.st === 'aim' && d >= 0) hoiPick(d); }
+  if (mode === 'hoi' && !e.repeat) { const d = ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].indexOf(k); if (G.st === 'aim' && (d === 1 || d === 3)) hoiPick(d); }
   if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (mode === 'morph' && !e.repeat) morphTap(); if (mode === 'fry' && !e.repeat) pull(); if (mode === 'room') stroke(W / 2 + anim.x, floorY() - unit() * .5); if (mode === 'bath') scrub(W / 2, floorY() - unit() * .3, 25); }
 });
 addEventListener('keyup', e => { if (mode === 'catch' && e.key.startsWith('Arrow')) G.key = 0; });
