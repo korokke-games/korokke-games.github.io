@@ -36,6 +36,7 @@ canvas { display: block; }
 .small { pointer-events: auto; font-family: var(--font-body); font-weight: 800; font-size: .82rem; min-height: 40px; white-space: nowrap;
   background: var(--paper); color: var(--ai); border: 2px solid var(--ai-deep); border-radius: 999px; padding: 4px 13px; cursor: pointer; }
 
+@media (max-width: 380px) { .board { gap: 8px; font-size: .78rem; } .board b { font-size: 1.35rem; } .small { padding: 4px 9px; } }
 .ctrl { position: absolute; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto; box-sizing: border-box; pointer-events: none;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 8px max(14px, env(safe-area-inset-right, 0px)) max(18px, calc(env(safe-area-inset-bottom, 0px) + 8px)) max(14px, env(safe-area-inset-left, 0px)); }
@@ -47,6 +48,15 @@ canvas { display: block; }
 .arrow.on, .arrow:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ai-deep); background: #FFE3A6; }
 .grab:active { transform: translateY(5px); box-shadow: 0 2px 0 #7E1626; }
 .ctrl.busy button { filter: saturate(.35) brightness(.8); }
+.arrow.v { display: none; }
+.ctrl.deep .arrows { display: grid; grid-template-columns: repeat(3, 62px); gap: 8px 6px; }
+.ctrl.deep .arrow { width: 62px; height: 58px; border-radius: 17px; box-shadow: 0 5px 0 var(--ai-deep); }
+.ctrl.deep .arrow.on, .ctrl.deep .arrow:active { box-shadow: 0 1px 0 var(--ai-deep); }
+.ctrl.deep .arrow svg { width: 32px; height: 32px; }
+.ctrl.deep .arrow.v { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--font-body); font-weight: 800; font-size: .76rem; line-height: 1.1; color: var(--ai); }
+.ctrl.deep .arrow.v svg { width: 24px; height: 24px; }
+#upBtn { grid-area: 1 / 2; } #leftBtn { grid-area: 2 / 1; } #downBtn { grid-area: 2 / 2; } #rightBtn { grid-area: 2 / 3; }
+@media (max-width: 350px) { .ctrl.deep .arrows { grid-template-columns: repeat(3, 54px); } .ctrl.deep .arrow { width: 54px; } .grab { width: 100px; font-size: 1.25rem; } }
 .ctrl.wide { max-width: none; align-items: flex-end; }
 
 .pop { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); width: min(290px, calc(100% - 60px)); box-sizing: border-box; pointer-events: none;
@@ -103,6 +113,8 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
   <div class="ctrl" id="ctrl">
     <div class="arrows">
       <button class="arrow" id="leftBtn" type="button" aria-label="ひだりへ"><svg viewBox="0 0 24 24"><path d="M16 3 5 12l11 9z"/></svg></button>
+      <button class="arrow v" id="upBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 12 6l9 11z"/></svg>おく</button>
+      <button class="arrow v" id="downBtn" type="button">てまえ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9 11 9-11z"/></svg></button>
       <button class="arrow" id="rightBtn" type="button" aria-label="みぎへ"><svg viewBox="0 0 24 24"><path d="M8 3l11 9-11 9z"/></svg></button>
     </div>
     <button class="grab" id="grabBtn" type="button">つかむ</button>
@@ -115,8 +127,9 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
       <div><b>やじるし</b>を おして クレーンを うごかす。</div>
       <div>コロッケの まうえに きたら <b>つかむ</b>！</div>
       <div><b>まんなか</b>を つかむと おちにくいよ。</div>
-      <div class="pc">PC：←→で うごかす、スペースで つかむ。</div>
+      <div class="pc">PC：やじるしキーで うごかす、スペースで つかむ。</div>
     </div>
+    <div class="diffs" id="modes"></div>
     <div class="diffs" id="diffs"></div>
     <div class="note" id="titleBest"></div>
     <button class="btn" id="startBtn" type="button" disabled>スタート</button>
@@ -166,6 +179,12 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
     { id: 'oni',    name: 'げきむず',   sub: '8かい・ゆらゆら',      plays: 8,  power: 0.5,  speed: 175, sway: 2.0,  guide: false, mark: false, help: false },
   ];
 
+  // ---------- 台の種類 ----------
+  // deep = おくゆきのある台。つぶの位置は (x, y, z)、z は 手前0 → おくZD。よこだけの台では z はいつも 0
+  const MODES = [{ name: 'よこ＋おく', sub: 'おくにも うごく' }, { name: 'よこだけ', sub: 'はじめての ひとに' }];
+  const ZD = 170, ZH = 50;
+  const bkey = () => (deep ? 'deep-' : '') + DIFFS[diffIdx].id;
+
   // ---------- prizes ----------
   // star = めずらしさ / w = おもさ / s = 大きさ / r,d = 形（はしの丸みと長さ。d=0 は まんまる）
   const KINDS = [
@@ -202,6 +221,7 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
   const obj = v => (v && typeof v === 'object' ? v : {});
   const dex = obj(store.get('korokke-crane-dex', {})), best = obj(store.get('korokke-crane-best', {}));
   let diffIdx = clamp(store.get('korokke-crane-diff', 0) | 0, 0, 3);
+  let deep = store.get('korokke-crane-flat', false) !== true;
   let soundOn = store.get('korokke-sound', true) !== false;
   const owned = () => KINDS.filter(k => dex[k.id]).length;
 
@@ -305,18 +325,18 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
   // FY = 床 / RY = レール / PX = 取り口のしきり / PT = しきりの上
   let dpr = 1, cw = 0, ch = 0, scale = 1, ox = 0, H = 700, FY = 560, RY = 130;
   const PX = 114, LW = 14, RW = 386, HOME = 64;
-  const PT = () => FY - 172, TOPG = () => RY + 74;      // TOPG = 上げきったときの つかむ位置
+  const PT = () => FY - (deep ? 112 : 172), TOPG = () => RY + 74;      // TOPG = 上げきったときの つかむ位置
   function resize() {
     const oldF = FY;
     dpr = Math.min(window.devicePixelRatio || 1, 2); cw = cv.clientWidth || 400; ch = cv.clientHeight || 700;
     cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
-    const c = $('ctrl'), wide = cw > ch * 1.25; c.classList.toggle('wide', wide);
+    const c = $('ctrl'), wide = cw > ch * 1.25; c.classList.toggle('wide', wide); c.classList.toggle('deep', deep);
     const hud = $('hud').offsetHeight, bot = wide ? 6 : c.offsetHeight;
     const avail = ch - hud - bot;
     scale = Math.min(cw / W, avail / 440); H = ch / scale; ox = (cw - W * scale) / 2;
     const glass = Math.min(480, avail / scale - 82);
     FY = (ch - bot) / scale - 38 - Math.max(0, (avail / scale - 82 - glass) / 2);
-    RY = FY - glass;
+    RY = FY - glass + (deep ? 34 : 0);
     for (const b of bodies) for (const p of b.p) { p.y += FY - oldF; p.py += FY - oldF; }
     crane.g += FY - oldF;
     crane.g = crane.state === 'move' ? TOPG() : Math.max(crane.g, TOPG());
@@ -325,27 +345,26 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
   // ---------- physics: 丸いつぶを つないで コロッケの形にする ----------
   let bodies = [], parts = [], fx = [];
   const STEP = 1 / 120, GRAV = 1100;
-  function addBody(kind, x, y, ang) {
+  function addBody(kind, x, y, ang, z = 0, yaw = 0) {
     const s = kind.s * UNIT, r = kind.r * s, d = kind.d * s, n = d ? 3 : 1;
     const b = { k: kind, r, d, p: [], rot: ang, held: -1, won: 0 };
-    for (let i = 0; i < n; i++) { const q = n === 1 ? 0 : (i - 1) * d / 2, px = x + Math.cos(ang) * q, py = y + Math.sin(ang) * q; b.p.push({ x: px, y: py, px, py, vx: 0, vy: 0, r, b, im: 1 / (kind.s * kind.s) }); }
+    for (let i = 0; i < n; i++) { const q = n === 1 ? 0 : (i - 1) * d / 2, px = x + Math.cos(ang) * Math.cos(yaw) * q, py = y + Math.sin(ang) * q, pz = z + Math.cos(ang) * Math.sin(yaw) * q; b.p.push({ x: px, y: py, z: pz, px, py, pz, vx: 0, vy: 0, vz: 0, r, b, im: 1 / (kind.s * kind.s) }); }
     bodies.push(b); return b;
   }
   const center = b => { const m = b.p[b.p.length >> 1]; return m; };
-  const angle = b => b.p.length > 1 ? Math.atan2(b.p[2].y - b.p[0].y, b.p[2].x - b.p[0].x) : b.rot;
   function rod(a, c, len) {
-    let dx = c.x - a.x, dy = c.y - a.y, L = Math.hypot(dx, dy) || .01; const w = a.im + c.im; if (!w) return;
-    const q = (L - len) / L / w; a.x += dx * q * a.im; a.y += dy * q * a.im; c.x -= dx * q * c.im; c.y -= dy * q * c.im;
+    const dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z, L = Math.hypot(dx, dy, dz) || .01, w = a.im + c.im; if (!w) return;
+    const q = (L - len) / L / w; a.x += dx * q * a.im; a.y += dy * q * a.im; c.x -= dx * q * c.im; c.y -= dy * q * c.im; a.z += dz * q * a.im; c.z -= dz * q * c.im;
   }
   // かべとの まさつ：こすれた向きの動きを へらす
-  function rub(p, tx, ty, f) { const m = (p.x - p.px) * tx + (p.y - p.py) * ty; p.x -= tx * m * f; p.y -= ty * m * f; }
+  function rub(p, kx, ky, kz) { p.x -= (p.x - p.px) * kx; p.y -= (p.y - p.py) * ky; p.z -= (p.z - p.pz) * kz; }
   function physics() {
     parts.length = 0;
     for (const b of bodies) if (!b.won) for (const p of b.p) parts.push(p);
     for (const p of parts) {
-      p.px = p.x; p.py = p.y;
+      p.px = p.x; p.py = p.y; p.pz = p.z;
       if (!p.im) continue;
-      p.vy += GRAV * STEP; p.x += p.vx * STEP; p.y += p.vy * STEP;
+      p.vy += GRAV * STEP; p.x += p.vx * STEP; p.y += p.vy * STEP; p.z += p.vz * STEP;
     }
     const pt = PT();
     for (let it = 0; it < 6; it++) {
@@ -354,16 +373,18 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
         for (let j = i + 1; j < parts.length; j++) {
           const c = parts[j]; if (a.b === c.b) continue;
           const R = a.r + c.r, dx = c.x - a.x; if (dx > R || dx < -R) continue;
-          const dy = c.y - a.y, q = dx * dx + dy * dy; if (q >= R * R) continue;
+          const dy = c.y - a.y, dz = c.z - a.z, q = dx * dx + dy * dy + dz * dz; if (q >= R * R) continue;
           const w = a.im + c.im; if (!w) continue;
-          const L = Math.sqrt(q) || .01, nx = dx / L, ny = dy / L, pen = (R - L) / w * .8;
-          a.x -= nx * pen * a.im; a.y -= ny * pen * a.im; c.x += nx * pen * c.im; c.y += ny * pen * c.im;
-          const m = ((c.x - c.px) - (a.x - a.px)) * -ny + ((c.y - c.py) - (a.y - a.py)) * nx, f = m * .25 / w;
-          a.x += -ny * f * a.im; a.y += nx * f * a.im; c.x -= -ny * f * c.im; c.y -= nx * f * c.im;
+          const L = Math.sqrt(q) || .01, nx = dx / L, ny = dy / L, nz = dz / L, pen = (R - L) / w * .8;
+          a.x -= nx * pen * a.im; a.y -= ny * pen * a.im; a.z -= nz * pen * a.im; c.x += nx * pen * c.im; c.y += ny * pen * c.im; c.z += nz * pen * c.im;
+          const mx = (c.x - c.px) - (a.x - a.px), my = (c.y - c.py) - (a.y - a.py), mz = (c.z - c.pz) - (a.z - a.pz), m = mx * nx + my * ny + mz * nz, f = .25 / w;
+          const tx = (mx - m * nx) * f, ty = (my - m * ny) * f, tz = (mz - m * nz) * f;
+          a.x += tx * a.im; a.y += ty * a.im; a.z += tz * a.im; c.x -= tx * c.im; c.y -= ty * c.im; c.z -= tz * c.im;
         }
         if (!a.im) continue;
-        if (a.y + a.r > FY && a.x > PX) { a.y = FY - a.r; rub(a, 1, 0, .35); }
-        if (a.x + a.r > RW) { a.x = RW - a.r; rub(a, 0, 1, .1); }
+        if (a.y + a.r > FY && a.x > PX) { a.y = FY - a.r; rub(a, .35, 0, .35); }
+        if (a.x + a.r > RW) { a.x = RW - a.r; rub(a, 0, .1, .1); }
+        if (deep) { if (a.z < a.r) { a.z = a.r; rub(a, .1, .1, 0); } else if (a.z + a.r > ZD) { a.z = ZD - a.r; rub(a, .1, .1, 0); } }
         if (a.x - a.r < LW) a.x = LW + a.r;
         // しきり（上の はしは 丸い）
         const wy = Math.max(pt, a.y), dx = a.x - PX, dy = a.y - wy, R = a.r + 4, L = Math.hypot(dx, dy);
@@ -372,9 +393,9 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
       for (const b of bodies) if (b.p.length > 1 && !b.won) { rod(b.p[0], b.p[1], b.d / 2); rod(b.p[1], b.p[2], b.d / 2); rod(b.p[0], b.p[2], b.d); }
     }
     for (const p of parts) {
-      let vx = (p.x - p.px) / STEP * .998, vy = (p.y - p.py) / STEP * .998; const v = Math.hypot(vx, vy);
-      if (v < 5) { vx *= .5; vy *= .5; if (v < 1.5) { p.x = p.px; p.y = p.py; } } else if (v > 900) { vx *= 900 / v; vy *= 900 / v; }
-      p.vx = vx; p.vy = vy;
+      let vx = (p.x - p.px) / STEP * .998, vy = (p.y - p.py) / STEP * .998, vz = (p.z - p.pz) / STEP * .998; const v = Math.hypot(vx, vy, vz);
+      if (v < 5) { vx *= .5; vy *= .5; vz *= .5; if (v < 1.5) { p.x = p.px; p.y = p.py; p.z = p.pz; } } else if (v > 900) { vx *= 900 / v; vy *= 900 / v; vz *= 900 / v; }
+      p.vx = vx; p.vy = vy; p.vz = vz;
       if (p.b.p.length === 1 && p.im) p.b.rot += vx * STEP / p.r;
     }
   }
@@ -389,64 +410,70 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
     return pool[0];
   }
   function fill(n, y0) {
-    for (let i = 0; i < n; i++) addBody(!bodies.some(b => b.k === CAPSULE) ? CAPSULE : pickKind(), 168 + (i % 3) * 84 + rand(-10, 10), y0 - Math.floor(i / 3) * 62, rand(-.5, .5));
+    if (deep) for (let i = 0; i < n; i++) addBody(!bodies.some(b => b.k === CAPSULE) ? CAPSULE : pickKind(), 166 + (i % 3) * 84 + rand(-8, 8), y0 - Math.floor(i / 6) * 66 - (i % 2) * 6, rand(-.3, .3), (i % 6 < 3 ? 46 : 124) + rand(-8, 8), rand(-.5, .5));
+    else for (let i = 0; i < n; i++) addBody(!bodies.some(b => b.k === CAPSULE) ? CAPSULE : pickKind(), 168 + (i % 3) * 84 + rand(-10, 10), y0 - Math.floor(i / 3) * 62, rand(-.5, .5));
   }
 
   // ---------- crane ----------
-  const crane = { x: HOME, vx: 0, g: 200, open: 1, th: 0, thv: 0, state: 'move', t: 0, held: [], slipAt: 0, target: 0, before: 0 };
-  let mode = 'title', coins = 0, got = [], misses = 0, power = false, fresh = 0, inL = false, inR = false, dragX = null, motorT = 0, time = 0, msg = null;
+  const crane = { x: HOME, vx: 0, z: 0, vz: 0, g: 200, open: 1, th: 0, thv: 0, state: 'move', t: 0, held: [], slipAt: 0, target: 0, before: 0 };
+  let mode = 'title', coins = 0, got = [], misses = 0, power = false, fresh = 0, inL = false, inR = false, inU = false, inD = false, dragX = null, dragZ = 0, motorT = 0, time = 0, msg = null;
   const D = () => DIFFS[diffIdx];
   const clawX = () => crane.x + Math.sin(crane.th) * (crane.g - RY);
   const say = (t, c = '#FFD25A', d = 1.5) => { msg = { t, c, d, m: d }; };
   // いま下ろしたら つかむもの（いちばん上にあるコロッケ）
-  function under(x) {
+  function under(x, z) {
     let bestP = null, y = FY - 16;
-    for (const b of bodies) if (!b.won) for (const p of b.p) { const dx = Math.abs(p.x - x); if (dx < p.r + 3) { const yy = p.y - Math.sqrt(Math.max(0, p.r * p.r - dx * dx)) * .3; if (yy < y) { y = yy; bestP = p; } } }
+    for (const b of bodies) if (!b.won) for (const p of b.p) { const dx = Math.hypot(p.x - x, p.z - z); if (dx < p.r + 3) { const yy = p.y - Math.sqrt(Math.max(0, p.r * p.r - dx * dx)) * .3; if (yy < y) { y = yy; bestP = p; } } }
     return { y, p: bestP };
   }
   function setState(s) { crane.state = s; crane.t = 0; $('ctrl').classList.toggle('busy', s !== 'move'); }
   function press() {
     if (mode !== 'play' || crane.state !== 'move' || coins <= 0) return;
     if (crane.x < PX + 20) { say('みぎへ うごかそう！'); return; }
-    coins--; hudUpdate(); inL = inR = false; dragX = null; crane.before = got.length; sfx.drop(); setState('down');
+    coins--; hudUpdate(); inL = inR = inU = inD = false; dragX = null; crane.before = got.length; sfx.drop(); setState('down');
   }
   function grab() {
     const x = clawX(), cand = [];
     for (const b of bodies) {
       if (b.won) continue;
-      let bi = 0, bd = 1e9; b.p.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - crane.g); if (d < bd) { bd = d; bi = i; } });
-      if (bd < b.r + 9) cand.push({ b, bi, bd: bd - b.r, off: Math.min(1, Math.abs(center(b).x - x) / (b.d / 2 + b.r)) });
+      let bi = 0, bd = 1e9; b.p.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - crane.g, p.z - crane.z); if (d < bd) { bd = d; bi = i; } });
+      if (bd < b.r + 9) cand.push({ b, bi, bd: bd - b.r, off: Math.min(1, Math.hypot(center(b).x - x, center(b).z - crane.z) / (b.d / 2 + b.r)) });
     }
     cand.sort((a, c) => a.bd - c.bd);
-    const pow = D().power + (power ? .5 : 0);
+    const pow = D().power + (deep ? .1 : 0) + (power ? .5 : 0);
     crane.held = []; crane.slipAt = 0;
     cand.slice(0, 2).forEach((c, i) => {
       if (i && (c.bd > -4 || c.off > .6)) return;
       const margin = pow - c.b.k.w - c.off * 1.2 - (i ? .25 : 0) + rand(-.06, .06);
       const t = margin > 0 ? 0 : .35 + Math.max(0, 1 + margin * 1.6) * 1.5;   // 力がたりないと、とちゅうで おちる
-      c.b.held = c.bi; c.b.slip = t; c.b.hx = clamp(c.b.p[c.bi].x - x, -12, 12); c.b.p[c.bi].im = 0; crane.held.push(c.b);
+      c.b.held = c.bi; c.b.slip = t; c.b.hx = clamp(c.b.p[c.bi].x - x, -12, 12); c.b.hz = clamp(c.b.p[c.bi].z - crane.z, -12, 12); c.b.p[c.bi].im = 0; crane.held.push(c.b);
     });
   }
-  function release(b) { if (b.held >= 0) { const p = b.p[b.held]; p.im = 1 / (b.k.s * b.k.s); p.vx = clamp(crane.vx, -60, 60); p.vy = 0; b.held = -1; } crane.held = crane.held.filter(h => h !== b); }
+  function release(b) { if (b.held >= 0) { const p = b.p[b.held]; p.im = 1 / (b.k.s * b.k.s); p.vx = clamp(crane.vx, -60, 60); p.vy = p.vz = 0; b.held = -1; } crane.held = crane.held.filter(h => h !== b); }
 
   function craneStep(dt) {
     const c = crane, d = D(), old = c.vx; c.t += dt;
-    let want = 0;
+    let want = 0, wz = 0;
     if (c.state === 'move' && mode === 'play') {
       if (inL) want -= 1; if (inR) want += 1;
       if (!want && dragX !== null && Math.abs(dragX - c.x) > 2) want = clamp((dragX - c.x) / 14, -1, 1);
-      want *= d.speed;
-      if (want && (motorT -= dt) <= 0) { motorT = .13; sfx.motor(); }
-    } else if (c.state === 'carry') want = -clamp((c.x - HOME) * 5, 0, 120);
+      if (deep) {
+        if (inU) wz += 1; if (inD) wz -= 1;
+        if (!wz && dragX !== null && Math.abs(dragZ - c.z) > 2) wz = clamp((dragZ - c.z) / 14, -1, 1);
+      }
+      want *= d.speed; wz *= d.speed * .85;
+      if ((want || wz) && (motorT -= dt) <= 0) { motorT = .13; sfx.motor(); }
+    } else if (c.state === 'carry') { want = -clamp((c.x - HOME) * 5, 0, 120); if (deep) wz = clamp((ZH - c.z) * 4, -90, 90); }
     c.vx += clamp(want - c.vx, -900 * dt, 900 * dt);
     c.x += c.vx * dt;
+    if (deep) { c.vz += clamp(wz - c.vz, -900 * dt, 900 * dt); c.z += c.vz * dt; if (c.z < 18) { c.z = 18; c.vz = 0; } if (c.z > ZD - 18) { c.z = ZD - 18; c.vz = 0; } }
     if (c.x < HOME) { c.x = HOME; c.vx = 0; } if (c.x > RW - 18) { c.x = RW - 18; c.vx = 0; }
     // ゆれ
     c.thv += (-38 * c.th - 2.2 * c.thv - (c.vx - old) / dt * .004 * d.sway) * dt; c.th = clamp(c.th + c.thv * dt, -.16, .16);
     if (c.state === 'down') c.th *= 1 - 3 * dt;
 
     if (c.state === 'down') {
-      const u = under(clawX()); c.g += 260 * dt;
+      const u = under(clawX(), c.z); c.g += 260 * dt;
       if (c.g >= u.y) { c.g = Math.max(TOPG(), u.y); setState('close'); sfx.close(); }
     } else if (c.state === 'close') {
       c.open = Math.max(0, 1 - c.t / .35);
@@ -468,7 +495,7 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
       if (!c.held.length) c.open = Math.min(.25, c.open + dt);
     }
     const x = clawX();
-    for (const b of c.held) { const p = b.p[b.held]; b.hx *= 1 - 4 * dt; p.x += (x + b.hx - p.x) * .3; p.y += (c.g - p.y) * .3; }
+    for (const b of c.held) { const p = b.p[b.held]; b.hx *= 1 - 4 * dt; b.hz *= 1 - 4 * dt; p.x += (x + b.hx - p.x) * .3; p.z += (c.z + b.hz - p.z) * .3; p.y += (c.g - p.y) * .3; }
   }
   function endPlay() {
     const n = got.length - crane.before; power = false;
@@ -478,7 +505,7 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
     } else { misses = 0; if (n > 1) say(n + 'こ いっぺんに！', '#FFD25A', 2); }
     setState('move');
     if (coins <= 0) { mode = 'ending'; setTimeout(() => { if (mode === 'ending') showOver(); }, 1700); return; }
-    const left = bodies.filter(b => !b.won).length; if (left < 12) fill(4, RY + 20);
+    const left = bodies.filter(b => !b.won).length; if (left < (deep ? 15 : 12)) fill(4, RY + 20);
   }
   function win(b) {
     b.won = .01; if (b.held >= 0) release(b);
@@ -498,12 +525,17 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
 
   // ---------- drawing ----------
   function rr(x, y, w, h, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+  // おくにあるものほど 小さく、画面の上のほうに えがく（z=0 なら そのまま）
+  function proj(x, y, z) { const k = 1 - z * .0011; return { x: 200 + (x - 200) * k, y: FY - (FY - y) * k - z * .6, k }; }
   function drawBody(b, glow) {
-    const c = center(b), s = b.k.s * UNIT * SB; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(angle(b));
+    const m = center(b), c = proj(m.x, m.y, m.z), s = b.k.s * UNIT * SB; let a = b.rot, q = 1;
+    if (b.p.length > 1) { const e = proj(b.p[0].x, b.p[0].y, b.p[0].z), f = proj(b.p[2].x, b.p[2].y, b.p[2].z); a = Math.atan2(f.y - e.y, f.x - e.x); if (deep) q = clamp((Math.hypot(f.x - e.x, f.y - e.y) / c.k + 2 * b.r) / (b.d + 2 * b.r), .6, 1); }
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(a); ctx.scale(c.k * q, c.k);
     if (glow) { ctx.strokeStyle = `rgba(255,255,255,${.65 + Math.sin(time * 7) * .3})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(-b.d / 2 - b.r - 3, -b.r - 3, b.d + b.r * 2 + 6, b.r * 2 + 6, b.r + 3); ctx.stroke(); }
     if (spr[b.k.id]) ctx.drawImage(spr[b.k.id], -s / 2, -s / 2, s, s);
     ctx.restore();
   }
+  function quad(pts, c) { ctx.fillStyle = c; ctx.beginPath(); for (const p of pts) { const q = proj(...p); ctx.lineTo(q.x, q.y); } ctx.closePath(); ctx.fill(); }
   function outlineText(t, x, y, size, c, line = '#142849') { ctx.font = `${size}px ${FD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = size * .28; ctx.strokeStyle = line; ctx.strokeText(t, x, y); ctx.fillStyle = c; ctx.fillText(t, x, y); }
   function finger(x, y, s, o) {
     const ex = s * (20 + o * 12), ey = 22 - o * 4, tx = s * (7 + o * 24), ty = 50 - o * 5;
@@ -512,7 +544,7 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
   function draw() {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1F3A68'; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, 0);
-    const L = -ox / scale, pt = PT(), top = RY - 14;
+    const L = -ox / scale, top = RY - 14 - (deep ? 34 : 0);
     // ゲームセンターの かべ
     ctx.fillStyle = '#27477D'; for (let x = Math.floor(L / 50) * 50; x < W - L; x += 50) for (let y = 20, i = 0; y < H; y += 44, i++) { ctx.beginPath(); ctx.arc(x + (i % 2) * 25, y, 7, 0, TAU); ctx.fill(); }
     // 台
@@ -522,34 +554,64 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
     ctx.save(); ctx.beginPath(); ctx.roundRect(LW - 4, top + 6, RW - LW + 8, FY - top - 6, 8); ctx.clip();
     const g = ctx.createLinearGradient(0, top, 0, FY); g.addColorStop(0, '#BFE9F5'); g.addColorStop(1, '#FFF3D2'); ctx.fillStyle = g; ctx.fillRect(0, top, 400, FY - top);
     ctx.fillStyle = 'rgba(255,255,255,.4)'; for (let x = 20; x < 400; x += 46) ctx.fillRect(x, top, 20, FY - top);
+    const T = RY - 60;
+    if (deep) {
+      quad([[LW - 4, FY, 0], [LW - 4, FY, ZD], [LW - 4, T, ZD], [LW - 4, T, 0]], '#A9D6E6'); quad([[RW + 4, FY, 0], [RW + 4, FY, ZD], [RW + 4, T, ZD], [RW + 4, T, 0]], '#A9D6E6');
+      quad([[PX, FY, 0], [PX, FY, ZD], [RW + 4, FY, ZD], [RW + 4, FY, 0]], '#F6D48E');
+      for (let i = 0; i < 6; i += 2) quad([[PX, FY, i * 28.3], [PX, FY, (i + 1) * 28.3], [RW + 4, FY, (i + 1) * 28.3], [RW + 4, FY, i * 28.3]], '#FBE3B0');
+      quad([[LW - 4, FY, 0], [LW - 4, FY, ZD], [PX, FY, ZD], [PX, FY, 0]], '#31446E');
+    } else { ctx.fillStyle = '#31446E'; ctx.fillRect(LW - 4, FY - 52, PX - LW + 4, 60); }
     // 取り口
-    ctx.fillStyle = '#31446E'; ctx.fillRect(LW - 4, FY - 52, PX - LW + 4, 60);
-    ctx.fillStyle = '#FFFDF6'; ctx.strokeStyle = '#D83A4E'; outlineText('とりぐち', (LW + PX) / 2, FY - 88, 15, '#FFFDF6', '#D83A4E');
-    ctx.fillStyle = '#D83A4E'; const ay = FY - 70 + Math.sin(time * 4) * 3; ctx.beginPath(); ctx.moveTo(52, ay); ctx.lineTo(76, ay); ctx.lineTo(64, ay + 13); ctx.fill();
+    const lb = proj((LW + PX) / 2, FY - (deep ? 16 : 88), deep ? 90 : 0), ay = lb.y + 18 + Math.sin(time * 4) * 3;
+    outlineText('とりぐち', lb.x, lb.y, 15, '#FFFDF6', '#D83A4E');
+    ctx.fillStyle = '#D83A4E'; ctx.beginPath(); ctx.moveTo(lb.x - 12, ay); ctx.lineTo(lb.x + 12, ay); ctx.lineTo(lb.x, ay + 13); ctx.fill();
     // レール
-    ctx.fillStyle = '#7F8FAE'; ctx.fillRect(0, RY - 6, 400, 11); ctx.fillStyle = '#C9D5EA'; ctx.fillRect(0, RY - 6, 400, 4);
-    const cx = clawX(), hy = crane.g - 44, moving = mode === 'play' && crane.state === 'move', u = moving && crane.x >= PX + 20 ? under(cx) : null;
-    if (u && D().guide) { ctx.strokeStyle = 'rgba(216,58,78,.75)'; ctx.lineWidth = 3; ctx.setLineDash([7, 8]); ctx.beginPath(); ctx.moveTo(cx, crane.g + 12); ctx.lineTo(cx, u.y); ctx.stroke(); ctx.setLineDash([]); }
-    for (const b of bodies) if (!b.won && b.held < 0) drawBody(b, u && D().mark && u.p && u.p.b === b);
-    for (const b of bodies) if (b.held >= 0) drawBody(b);
+    const rl = proj(0, RY, crane.z), ck = rl.k, cz = crane.z;
+    if (deep) for (const x of [LW + 4, RW - 4]) quad([[x - 4, RY, 0], [x - 4, RY, ZD], [x + 4, RY, ZD], [x + 4, RY, 0]], '#7F8FAE');
+    ctx.fillStyle = '#7F8FAE'; ctx.fillRect(0, rl.y - 6 * ck, 400, 11 * ck); ctx.fillStyle = '#C9D5EA'; ctx.fillRect(0, rl.y - 6 * ck, 400, 4 * ck);
+    const cx = clawX(), moving = mode === 'play' && crane.state === 'move', u = moving && crane.x >= PX + 20 ? under(cx, cz) : null;
+    const guide = () => {
+      if (!u) return;
+      // おくゆきの台では、どこに おりるかが わかるように かげを えがく
+      if (deep) { const q = proj(cx, D().guide ? u.y - 12 : FY, cz); ctx.beginPath(); ctx.ellipse(q.x, q.y, 24 * q.k, 11 * q.k, 0, 0, TAU); ctx.fillStyle = D().guide ? 'rgba(216,58,78,.3)' : 'rgba(40,30,20,.3)'; ctx.fill(); if (D().guide) { ctx.strokeStyle = '#D83A4E'; ctx.lineWidth = 3; ctx.stroke(); } }
+      if (D().guide) { const e = proj(cx, crane.g + 12, cz), f = proj(cx, u.y, cz); ctx.strokeStyle = 'rgba(216,58,78,.75)'; ctx.lineWidth = 3; ctx.setLineDash([7, 8]); ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(f.x, f.y); ctx.stroke(); ctx.setLineDash([]); }
+    };
+    if (!deep || !D().guide) guide();
+    const wall = () => {
+      const pz = PT();
+      if (deep) { quad([[PX, FY, 0], [PX, FY, ZD], [PX, pz, ZD], [PX, pz, 0]], 'rgba(120,185,220,.6)'); const a = proj(PX, pz, 0), b = proj(PX, pz, ZD); ctx.strokeStyle = '#4E8FB5'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); rr(PX - 4 - 0, pz - 2, 7, FY - pz + 6, 3, 'rgba(78,143,181,.9)'); }
+      else { rr(PX - 4, pz - 4, 8, FY - pz + 8, 4, 'rgba(90,150,190,.85)'); rr(PX - 2, pz, 3, FY - pz, 2, 'rgba(255,255,255,.8)'); }
+    };
+    const key = b => { const c = center(b); return (FY - c.y) * .5 - c.z; };
+    const free = bodies.filter(b => b.held < 0), order = deep ? free.sort((a, b) => key(a) - key(b)) : free;
     // まだ もっていない けいひんは きらきら
-    for (const b of bodies) if (!b.won && b.k !== CAPSULE && !dex[b.k.id]) { const c = center(b), q = Math.sin(time * 4 + c.r * 9 + b.p[0].r); if (q > 0) star4(ctx, c.x + b.r, c.y - b.r * .8, 9 * q, '#fff'); }
-    for (const b of bodies) if (b.won) drawBody(b);
-    // しきり
-    rr(PX - 4, pt - 4, 8, FY - pt + 8, 4, 'rgba(90,150,190,.85)'); rr(PX - 2, pt, 3, FY - pt, 2, 'rgba(255,255,255,.8)');
+    const body = b => {
+      drawBody(b, !b.won && u && D().mark && u.p && u.p.b === b);
+      if (!b.won && b.k !== CAPSULE && !dex[b.k.id]) { const m = center(b), c = proj(m.x, m.y, m.z), q = Math.sin(time * 4 + b.r * 10); if (q > 0) star4(ctx, c.x + b.r, c.y - b.r * .8, 9 * q, '#fff'); }
+    };
+    const inChute = b => center(b).x < PX, before = b => deep && crane.state !== 'move' && center(b).z < cz - 16;
+    if (deep) { order.filter(inChute).forEach(body); wall(); order.filter(b => !inChute(b) && !before(b)).forEach(body); }
+    else order.filter(b => !b.won).forEach(body);
+    for (const b of crane.held) drawBody(b);
+    if (!deep) { order.filter(b => b.won).forEach(body); wall(); }
+    if (deep && D().guide) guide();
     // クレーン
-    ctx.strokeStyle = '#5A6A88'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(crane.x, RY); ctx.lineTo(cx, hy - 10); ctx.stroke();
-    rr(crane.x - 24, RY - 10, 48, 19, 7, '#1F3A68'); rr(crane.x - 18, RY - 6, 36, 5, 3, '#5A7FBF');
+    const cp = proj(cx, crane.g, cz), tp = proj(crane.x, RY, cz);
+    ctx.strokeStyle = '#5A6A88'; ctx.lineWidth = 4 * ck; ctx.beginPath(); ctx.moveTo(tp.x, tp.y); ctx.lineTo(cp.x, cp.y - 54 * ck); ctx.stroke();
+    ctx.save(); ctx.translate(tp.x, tp.y); ctx.scale(ck, ck); rr(-24, -10, 48, 19, 7, '#1F3A68'); rr(-18, -6, 36, 5, 3, '#5A7FBF'); ctx.restore();
     const grip = crane.held.length ? Math.max(crane.open, clamp(crane.held[0].r / 60, .2, .5)) : crane.open;
-    finger(cx, hy, -1, grip); finger(cx, hy, 1, grip);
-    rr(cx - 21, hy - 16, 42, 25, 12, power ? '#F2A516' : '#E8A53E'); ctx.strokeStyle = '#7A4210'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(cx - 21, hy - 16, 42, 25, 12); ctx.stroke();
-    el(ctx, cx - 8, hy - 5, 2.8, 3.4, '#2A1608'); el(ctx, cx + 8, hy - 5, 2.8, 3.4, '#2A1608'); ctx.strokeStyle = '#2A1608'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, hy - 2, 3.5, 0, Math.PI); ctx.stroke();
+    ctx.save(); ctx.translate(cp.x, cp.y); ctx.scale(ck, ck);
+    finger(0, -44, -1, grip); finger(0, -44, 1, grip);
+    rr(-21, -60, 42, 25, 12, power ? '#F2A516' : '#E8A53E'); ctx.strokeStyle = '#7A4210'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(-21, -60, 42, 25, 12); ctx.stroke();
+    el(ctx, -8, -49, 2.8, 3.4, '#2A1608'); el(ctx, 8, -49, 2.8, 3.4, '#2A1608'); ctx.strokeStyle = '#2A1608'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -46, 3.5, 0, Math.PI); ctx.stroke();
+    ctx.restore();
+    if (deep) order.filter(b => !inChute(b) && before(b)).forEach(body);
     // ガラスの ひかり
     ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.beginPath(); ctx.moveTo(300, top); ctx.lineTo(350, top); ctx.lineTo(190, FY); ctx.lineTo(140, FY); ctx.fill();
     ctx.restore();
     rr(LW - 2, FY + 6, PX - LW + 2, 22, 8, '#142849'); rr(140, FY + 9, 236, 16, 8, '#B52C40');
     for (const p of fx) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r + p.t * 6); ctx.fillStyle = p.c; ctx.fillRect(-4, -3, 8, 6); ctx.restore(); }
-    if (msg) { ctx.globalAlpha = Math.min(1, msg.d * 3); outlineText(msg.t, 200, RY + 130, 25, msg.c); ctx.globalAlpha = 1; }
+    if (msg) { ctx.globalAlpha = Math.min(1, msg.d * 3); outlineText(msg.t, 200, RY + 140, 25, msg.c); ctx.globalAlpha = 1; }
   }
 
   // ---------- loop ----------
@@ -578,22 +640,23 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
   const show = id => PANELS.forEach(p => { $(p).hidden = p !== id; });
   function hudUpdate() { $('coins').textContent = coins; $('count').textContent = got.length; }
   function stock() {
-    bodies = []; fill(15, FY - 30);
+    bodies = []; fill(deep ? 19 : 15, FY - 30);
     for (let i = 0; i < 360; i++) physics();
     bodies = bodies.filter(b => center(b).x > PX);
   }
-  function resetCrane() { Object.assign(crane, { x: HOME, vx: 0, g: TOPG(), open: 1, th: 0, thv: 0, held: [], holdT: 0 }); setState('move'); inL = inR = false; dragX = null; }
+  function resetCrane() { Object.assign(crane, { x: HOME, vx: 0, z: deep ? ZH : 0, vz: 0, g: TOPG(), open: 1, th: 0, thv: 0, held: [], holdT: 0 }); setState('move'); inL = inR = inU = inD = false; dragX = null; }
   function start() {
     resetCrane(); stock(); got = []; misses = 0; fresh = 0; power = false; fx = []; coins = D().plays; mode = 'play'; $('pop').hidden = true; show(null); hudUpdate(); sfx.power(); say('スタート！');
   }
   function title() {
-    mode = 'title'; msg = null; $('pop').hidden = true; const b = best[D().id]; $('titleBest').textContent = b ? `${D().name}の さいこう：${b}こ` : '';
+    mode = 'title'; msg = null; $('pop').hidden = true; const b = best[bkey()]; $('titleBest').textContent = b ? `${MODES[deep ? 0 : 1].name}・${D().name}の さいこう：${b}こ` : '';
     $('dexCount').textContent = `${owned()}／${KINDS.length}`;
+    [...$('modes').children].forEach((e, i) => e.setAttribute('aria-pressed', String(deep === (i === 0))));
     [...$('diffs').children].forEach((e, i) => e.setAttribute('aria-pressed', String(i === diffIdx))); show('titlePanel');
   }
   function showOver() {
-    mode = 'over'; $('pop').hidden = true; const n = got.length, b = best[D().id] || 0, rec = n > b;
-    if (rec) { best[D().id] = n; store.set('korokke-crane-best', best); }
+    mode = 'over'; $('pop').hidden = true; const n = got.length, b = best[bkey()] || 0, rec = n > b;
+    if (rec) { best[bkey()] = n; store.set('korokke-crane-best', best); }
     $('overCount').textContent = n; $('overRank').textContent = RANKS.find(r => n >= r[0])[1];
     $('got').replaceChildren(...got.map(id => thumb(id, 124)));
     $('overNote').textContent = [rec ? 'しんきろく！' : b ? `さいこう：${b}こ` : '', fresh ? `ずかんに ${fresh}しゅるい ふえたよ！` : ''].filter(Boolean).join('　');
@@ -606,8 +669,10 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
     $('dex').replaceChildren(...KINDS.map(k => { const e = document.createElement('div'), s = document.createElement('small'), c = dex[k.id]; if (!c) e.className = 'no'; s.textContent = '★'.repeat(k.star) + (c ? `　${c}こ` : ''); e.append(thumb(k.id, 168, !c), c ? k.name.replace(/コロッケ$/, '\nコロッケ') : '？？？\n ', s); return e; }));
     show('dexPanel'); $('dexPanel').scrollTop = 0;
   }
-  DIFFS.forEach((d, i) => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.className = 'diff'; s.textContent = d.sub; b.append(d.name, s); b.addEventListener('click', () => { diffIdx = i; store.set('korokke-crane-diff', i); sfx.pick(); title(); }); $('diffs').append(b); });
-  const pause = () => { if (mode === 'play') { mode = 'pause'; inL = inR = false; dragX = null; show('pausePanel'); } };
+  const choices = (id, list, pick) => list.forEach((d, i) => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.className = 'diff'; s.textContent = d.sub; b.append(d.name, s); b.addEventListener('click', () => { pick(i); sfx.pick(); title(); }); $(id).append(b); });
+  choices('diffs', DIFFS, i => { diffIdx = i; store.set('korokke-crane-diff', i); });
+  choices('modes', MODES, i => { if (deep === (i === 0)) return; deep = i === 0; store.set('korokke-crane-flat', !deep); bodies = []; resize(); resetCrane(); stock(); });
+  const pause = () => { if (mode === 'play') { mode = 'pause'; inL = inR = inU = inD = false; dragX = null; show('pausePanel'); } };
   const click = (id, f) => $(id).addEventListener('click', e => { e.currentTarget.blur(); sfx.pick(); f(); });
   click('startBtn', start); click('retryBtn', start); click('menuBtn', pause); click('resumeBtn', () => { mode = 'play'; show(null); });
   click('quitBtn', title); click('toTitleBtn', title); click('dexClose', () => show(dexFrom)); click('soundBtn', () => setSound(!soundOn));
@@ -615,20 +680,26 @@ button:focus-visible { outline: 3px solid #5AC8FF; outline-offset: 2px; }
 
   // ---------- input ----------
   const hold = (id, set) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} if (mode !== 'play') return; set(true); b.classList.add('on'); }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { set(false); b.classList.remove('on'); }); };
-  hold('leftBtn', v => { inL = v; }); hold('rightBtn', v => { inR = v; });
+  hold('leftBtn', v => { inL = v; }); hold('rightBtn', v => { inR = v; }); hold('upBtn', v => { inU = v; }); hold('downBtn', v => { inD = v; });
   $('grabBtn').addEventListener('pointerdown', e => { e.preventDefault(); press(); });
   // ガラスを なぞっても うごく
+  // よこだけの台は 指の場所へ、おくゆきの台は 指を うごかしたぶんだけ うごく
   const gx = e => clamp((e.clientX - cv.getBoundingClientRect().left - ox) / scale, HOME, RW - 18);
-  cv.addEventListener('pointerdown', e => { if (mode !== 'play') return; try { cv.setPointerCapture(e.pointerId); } catch {} dragX = gx(e); });
-  cv.addEventListener('pointermove', e => { if (dragX !== null) dragX = gx(e); });
+  let d0 = null;
+  const drag = e => {
+    if (!deep) { dragX = gx(e); return; }
+    dragX = clamp(d0.cx + (e.clientX - d0.x) / scale * 1.15, HOME, RW - 18); dragZ = clamp(d0.cz - (e.clientY - d0.y) / scale / .6, 18, ZD - 18);
+  };
+  cv.addEventListener('pointerdown', e => { if (mode !== 'play' || crane.state !== 'move') return; try { cv.setPointerCapture(e.pointerId); } catch {} d0 = { x: e.clientX, y: e.clientY, cx: crane.x, cz: crane.z }; drag(e); });
+  cv.addEventListener('pointermove', e => { if (dragX !== null) drag(e); });
   for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { dragX = null; });
   addEventListener('keydown', e => {
     if (mode !== 'play') return;
-    if (e.key === 'ArrowLeft') inL = true; else if (e.key === 'ArrowRight') inR = true; else if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'Enter') { if (e.target.closest && e.target.closest('.small')) return; if (!e.repeat) press(); } else if (e.key === 'Escape') pause(); else return;
+    if (e.key === 'ArrowLeft') inL = true; else if (e.key === 'ArrowRight') inR = true; else if (deep && e.key === 'ArrowUp') inU = true; else if (deep && e.key === 'ArrowDown') inD = true; else if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'Enter') { if (e.target.closest && e.target.closest('.small')) return; if (!e.repeat) press(); } else if (e.key === 'Escape') pause(); else return;
     e.preventDefault();
   });
-  addEventListener('keyup', e => { if (e.key === 'ArrowLeft') inL = false; if (e.key === 'ArrowRight') inR = false; });
-  addEventListener('blur', () => { inL = inR = false; dragX = null; });
+  addEventListener('keyup', e => { if (e.key === 'ArrowLeft') inL = false; if (e.key === 'ArrowRight') inR = false; if (e.key === 'ArrowUp') inU = false; if (e.key === 'ArrowDown') inD = false; });
+  addEventListener('blur', () => { inL = inR = inU = inD = false; dragX = null; });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   document.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('resize', resize);
